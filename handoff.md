@@ -1,6 +1,6 @@
 # UrLife — Handoff
 
-> Ultimo aggiornamento: dopo il **Blocco 08**, branch `claude/affectionate-ramanujan-y7uvdx`.
+> Ultimo aggiornamento: dopo il **Blocco 09**, branch `claude/affectionate-ramanujan-y7uvdx`.
 > Chi riparte: leggi questo file, poi `PIANO.md`, `DECISIONI.md` e `PROMPT-APP.md`.
 
 ---
@@ -48,6 +48,8 @@ src/
   features/money/     MoneyPage (tab Panoramica / ?tab=movimenti, mese condiviso), OverviewTab (grafici),
                       WeeklyBox ("Dove sono andati i soldi", riusabile in Home), MovimentiTab (lista+filtri),
                       TransactionForm, CategoryPicker, Recurring (banner + gestione), api.ts, stats.ts (+ test)
+  features/sonno/     SonnoPage (card scura stile Screen 3, grafici, regolarità, debito, lista notti),
+                      NightForm (+ TargetsSheet), api.ts, stats.ts (+ test)
   features/{home,fitness,sonno,obiettivi,checkin,calendario,impostazioni}/  vuote (.gitkeep)
   dev/UiShowcase.tsx  pagina interna /dev/ui con tutti i componenti
 ```
@@ -60,11 +62,12 @@ src/
 - [x] **03 Modello dati**: 25 tabelle Dexie, repository generico con tombstones, impostazioni tipizzate, seed (4 dipendenze di esempio, categorie entrate/uscite, 5 categorie calendario, 5 domande check-in), giorno logico con fine giornata alle 04:00.
 - [x] **04 Dipendenze (inserimento)**: CRUD, emoji, colore, tipo conteggio/tempo, limite; +1/–1; timer persistente (salva `timerStartedAt`); "+min" con scelte rapide; storico per giorno con orari modificabili e aggiunta manuale; archivio; card gialla dall'80% e rossa oltre il limite.
 - [x] **05 Statistiche dipendenze**: grafico a barre 7/30 giorni con linea del limite, media, ultimi 7 gg vs 7 precedenti (↑/↓ %), streak sotto il limite (o a zero se non c'è limite), record; footer "Questo mese: X € spesi in sigarette" (legge le transazioni della categoria collegata; appare quando ci saranno spese).
+- [x] **09 Sonno**: inserimento notte (giorno della sveglia con Oggi/Ieri/data, orari a letto/sveglia 24h con i target come segnaposto, anteprima ore dormite, qualità 1–5, note; una sola notte per giorno, controllo 30 min–16 h); obiettivi (letto, sveglia, ore) modificabili dall'icona in alto; card scura stile Screen 3 con ‹ settimana › o 30 giorni, KPI grandi (sonno medio, a letto medio, sveglia media) e tab "Ore dormite" (barre indaco, più chiare sotto l'obiettivo, linea dell'obiettivo) / "Orari" (barre fluttuanti letto→sveglia, linee tratteggiate dei target); card Regolarità 0–100 con spiegazione, scostamento medio dai target, debito di sonno della settimana; lista notti del periodo con modifica/eliminazione (Annulla).
 - [x] **08 Money: panoramica**: tab Panoramica (default) e Movimenti con mese condiviso; box settimanale "Dove sono andati i soldi" (spesa più grande, acquisto più frequente ≥2 volte, categoria top con % vs settimana prima, frecce per le settimane passate); torta principale (cerchio = entrate, rosso uscite, verde rimasti, rimanenza al centro, avviso e torta tutta rossa se uscite > entrate); donut uscite per categoria (prime 6 + "Altre categorie") con legenda e %; entrate per fonte a barre orizzontali; barre entrate/uscite ultimi 6 mesi. Il banner delle ricorrenti è a livello di pagina (visibile in entrambi i tab).
 - [x] **07 Money: movimenti**: pagina Money con selettore mese, riepilogo (rimanenza, entrate, uscite), lista raggruppata per giorno con saldo del giorno, filtri tipo e categoria/fonte con totale filtrato; form entrata/uscita (importo, descrizione con suggerimenti a chip dalle descrizioni già usate, categoria/fonte a chip con creazione al volo, data Oggi/Ieri/altra, "Ripeti ogni mese"); modifica toccando la riga, eliminazione con "Annulla" nel toast; ricorrenti mensili con banner "Registra / Salta" e gestione (modifica, pausa, elimina).
 - [x] **06 To-do**: DayNavigator (Oggi/Domani/data/frecce), aggiungi, modifica inline, elimina, riordino con dnd-kit (maniglia; touch con delay 150ms), spunta, card di progresso, coriandoli + vibrazione al 100%, non completate in rosso nei giorni passati, "Sposta a domani/oggi" (singola o tutte), banner "Ieri sono rimaste N to-do", ricorrenti (ogni giorno / giorni specifici), streak al 100% e % ultimi 30 giorni.
 
-**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente, sezione Personale completa. Le altre sezioni mostrano "Sezione in costruzione". **Test:** 29 verdi. Sezioni attive: Personale e Money. Build e lint puliti.
+**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente, sezione Personale completa. Le altre sezioni mostrano "Sezione in costruzione". **Test:** 34 verdi. Sezioni attive: Personale, Money, Sonno. Build e lint puliti.
 
 ## 3. Decisioni prese
 
@@ -82,6 +85,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 - **To-do:** `status` = open | done | moved. "Sposta" porta a `max(giorno+1, oggi)`. Le "spostate" non contano nel progresso né nello storico. Le ricorrenti hanno `skipDays` (un'istanza eliminata non viene rigenerata) e vengono generate solo per oggi e i giorni futuri (`ensureRecurringForDay`). Quando si elimina una ricorrenza, le istanze passate restano e vengono scollegate. La streak al 100% conta oggi solo se è già completo.
 - **Money:** i suggerimenti raggruppano per `descriptionKey` (mostrano l'ultima grafia usata e "×N"); scegliendo un suggerimento si imposta anche la categoria usata l'ultima volta, se non l'ho già scelta a mano. Le ricorrenti si chiedono solo per il **mese corrente** (i mesi saltati non si recuperano), dal giorno `min(dayOfMonth, fine mese)`; "Registra" crea il movimento in quel giorno, "Salta" segna il mese come gestito. Creando un movimento con "Ripeti ogni mese", il mese di quel movimento è già gestito. Eliminare una ricorrente scollega i movimenti (restano). Eliminare un movimento si annulla dal toast (`restoreTransaction` rimette il record e toglie il tombstone).
 - **Money, grafici:** il rosso/verde della torta principale e delle barre 6 mesi usa i token `danger`/`success` (richiesta esplicita del prompt); le categorie usano il colore salvato nella categoria. Il box settimanale conta solo le uscite; "acquisto più frequente" richiede almeno 2 acquisti (a parità vince il totale più alto); il confronto della categoria top è con la stessa categoria nella settimana prima (`change` null se prima era 0).
+- **Sonno:** gli orari si confrontano sull'asse "sera" (minuti dalle 18:00, `toEvening`/`fromEvening`), così le medie a cavallo della mezzanotte sono giuste (23:30 e 00:30 → 00:00). Il letto è il giorno prima se il suo orario è ≥ di quello della sveglia. Regolarità = 100·(1 − SD media/90 min), SD di letto e sveglia sulle notti degli ultimi 7 giorni (fino a oggi o alla fine del periodo mostrato), servono ≥2 notti. Debito = somma di (obiettivo − dormito) sulle sole notti registrate della settimana lun–dom dell'ultimo giorno mostrato (le notti mancanti non contano). Scostamento dai target con segno (+ = più tardi). Il form, se mancano gli orari, usa i target.
 - **Grafici** (seguendo la skill dataviz): barre sottili con raggio 4 in alto, griglia orizzontale discreta, tooltip `TooltipBox`, linea del limite tratteggiata ed etichettata (le barre non vengono colorate per stato), `animationDuration` breve.
 - **Lint:** la regola react-refresh vuole che i file `.tsx` esportino solo componenti (le utilità vanno in `.ts`). La regola react-hooks del compilatore vieta `setState` dentro `useEffect` e l'accesso a oggetti che contengono ref durante il render (per `useSortable` destrutturare subito).
 
@@ -114,17 +118,16 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 
 ## 6. Prossimi passi
 
-**Prossimo: Blocco 09 — Sonno** (vedi `PIANO.md`)
-- Pagina `src/features/sonno/SonnoPage.tsx` registrata in `PAGES` di `src/App.tsx`.
-- Inserimento ora a letto / sveglia con `TimeInput` (gestire la mezzanotte: se letto > sveglia, il letto è il giorno prima); la notte appartiene al **giorno della sveglia** (`SleepEntry.day`, indice unico: una sola voce per notte); qualità 1–5, note.
-- Target (ora a letto, sveglia, ore) nelle impostazioni (`settings`, vedi `db/settings.ts`).
-- Stile Screen 3 (KPI grandi, ‹ settimana ›, tab a pillola); grafico ore 7/30 giorni con linea obiettivo; barre fluttuanti degli orari.
-- Medie, regolarità 0–100 (deviazione standard in minuti di letto/sveglia ultimi 7 giorni, spiegazione visibile), scostamento dai target, debito di sonno settimanale. Logica in `.ts` con test.
-- Finito quando: inserisco 23:40→07:10 e vedo 7h 30m sul giorno giusto; test su durata, regolarità, debito.
+**Prossimo: Blocco 10 — Obiettivi: struttura, orizzonti e gerarchia** (vedi `PIANO.md`, riferimento `docs/riferimenti/screen-4-obiettivi.jpg`)
+- Pagina `src/features/obiettivi/ObiettiviPage.tsx` registrata in `PAGES`.
+- Entità `Goal` già definita in `db/types.ts` (titolo, perché, orizzonte short/medium/long, scadenza, area, progressType checklist/numeric/linked, steps, valori, stato, parentId, recurrence).
+- Layout Screen 4: PC 3 colonne (Breve/Medio/Lungo) + pannello di dettaglio laterale; telefono 3 tab + dettaglio a schermo intero.
+- Ordinamento per priorità (campo `order`) poi scadenza; giorni rimanenti; badge "in ritardo"; stati; archivio completati; progresso aggregato del padre = media semplice dei figli (decisione 41).
+- Finito quando: creo un obiettivo lungo con due figli, spunto gli step e il padre si aggiorna; l'ordinamento è corretto.
 
 **Poi:**
-- **Blocco 10 — Obiettivi: struttura, orizzonti, gerarchia** (layout lista + dettaglio dello Screen 4).
-- **Blocco 11 — Obiettivi Money** (entrate mensili e tetto uscite, badge e toast).
+- **Blocco 11 — Obiettivi: progresso automatico e obiettivi Money** (fonti dati: Money entrate/uscite del mese, Sonno ore medie; tetto uscite giallo 80% / rosso 100% con toast e badge).
+- **Blocco 12 — Check-in: flusso domande, streak e promemoria**.
 
 ## 7. Come avviare e testare
 
@@ -132,7 +135,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 npm install          # dipendenze
 npm run dev          # http://localhost:5173  (pagina componenti: /dev/ui)
 npm run build        # tsc -b + build di produzione (deve passare senza errori)
-npm test             # Vitest (29 test)
+npm test             # Vitest (34 test)
 npm run lint         # ESLint (deve risultare pulito)
 ```
 
