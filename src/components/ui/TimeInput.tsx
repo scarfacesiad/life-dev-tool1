@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { cn } from '@/lib/cn'
 import { normalizeTime } from '@/lib/time'
 import { FieldWrapper } from './Field'
@@ -31,7 +31,12 @@ export function TimeInput({
   const id = useId()
   const [text, setText] = useState(value)
   const [invalid, setInvalid] = useState(false)
-  useEffect(() => setText(value), [value])
+  // Se il valore cambia dall'esterno, riallinea il testo (pattern "stato derivato dalle props").
+  const [prevValue, setPrevValue] = useState(value)
+  if (value !== prevValue) {
+    setPrevValue(value)
+    setText(value)
+  }
 
   const commit = () => {
     if (!text.trim() && allowEmpty) {
