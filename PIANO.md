@@ -7,7 +7,7 @@
 
 - [x] Blocco 00 — Setup progetto
 - [x] Blocco 01 — Design tokens, temi base e componenti UI
-- [ ] Blocco 02 — Layout e navigazione (PC + telefono)
+- [x] Blocco 02 — Layout e navigazione (PC + telefono)
 - [ ] Blocco 03 — Modello dati Dexie e livello repository
 - [ ] Blocco 04 — Personale: dipendenze (inserimento)
 - [ ] Blocco 05 — Personale: statistiche dipendenze

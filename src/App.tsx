@@ -2,24 +2,31 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { ToastProvider } from '@/components/ui'
 import { ThemeProvider } from '@/theme/ThemeProvider'
 import UiShowcase from '@/dev/UiShowcase'
-
-function Placeholder() {
-  return (
-    <main className="flex min-h-dvh items-center justify-center">
-      <h1 className="text-6xl font-semibold tracking-tight">UrLife</h1>
-    </main>
-  )
-}
+import { AppShell } from '@/app/AppShell'
+import { QuickAddProvider } from '@/app/QuickAdd'
+import { SectionPlaceholder } from '@/app/SectionPlaceholder'
+import { SECTIONS } from '@/app/sections'
 
 export default function App() {
   return (
     <ThemeProvider>
       <ToastProvider>
         <BrowserRouter>
-          <Routes>
-            <Route path="/dev/ui" element={<UiShowcase />} />
-            <Route path="*" element={<Placeholder />} />
-          </Routes>
+          <QuickAddProvider>
+            <Routes>
+              <Route path="/dev/ui" element={<UiShowcase />} />
+              <Route element={<AppShell />}>
+                {SECTIONS.map((s) => (
+                  <Route
+                    key={s.id}
+                    path={s.path}
+                    element={<SectionPlaceholder title={s.label} />}
+                  />
+                ))}
+                <Route path="*" element={<SectionPlaceholder title="Pagina non trovata" />} />
+              </Route>
+            </Routes>
+          </QuickAddProvider>
         </BrowserRouter>
       </ToastProvider>
     </ThemeProvider>
