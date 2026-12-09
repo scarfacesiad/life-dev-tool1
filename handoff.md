@@ -1,6 +1,6 @@
 # UrLife — Handoff
 
-> Ultimo aggiornamento: dopo il **Blocco 09**, branch `claude/affectionate-ramanujan-y7uvdx`.
+> Ultimo aggiornamento: handoff dopo il **Blocco 09**, branch `claude/affectionate-ramanujan-y7uvdx`.
 > Chi riparte: leggi questo file, poi `PIANO.md`, `DECISIONI.md` e `PROMPT-APP.md`.
 
 ---
@@ -62,12 +62,12 @@ src/
 - [x] **03 Modello dati**: 25 tabelle Dexie, repository generico con tombstones, impostazioni tipizzate, seed (4 dipendenze di esempio, categorie entrate/uscite, 5 categorie calendario, 5 domande check-in), giorno logico con fine giornata alle 04:00.
 - [x] **04 Dipendenze (inserimento)**: CRUD, emoji, colore, tipo conteggio/tempo, limite; +1/–1; timer persistente (salva `timerStartedAt`); "+min" con scelte rapide; storico per giorno con orari modificabili e aggiunta manuale; archivio; card gialla dall'80% e rossa oltre il limite.
 - [x] **05 Statistiche dipendenze**: grafico a barre 7/30 giorni con linea del limite, media, ultimi 7 gg vs 7 precedenti (↑/↓ %), streak sotto il limite (o a zero se non c'è limite), record; footer "Questo mese: X € spesi in sigarette" (legge le transazioni della categoria collegata; appare quando ci saranno spese).
-- [x] **09 Sonno**: inserimento notte (giorno della sveglia con Oggi/Ieri/data, orari a letto/sveglia 24h con i target come segnaposto, anteprima ore dormite, qualità 1–5, note; una sola notte per giorno, controllo 30 min–16 h); obiettivi (letto, sveglia, ore) modificabili dall'icona in alto; card scura stile Screen 3 con ‹ settimana › o 30 giorni, KPI grandi (sonno medio, a letto medio, sveglia media) e tab "Ore dormite" (barre indaco, più chiare sotto l'obiettivo, linea dell'obiettivo) / "Orari" (barre fluttuanti letto→sveglia, linee tratteggiate dei target); card Regolarità 0–100 con spiegazione, scostamento medio dai target, debito di sonno della settimana; lista notti del periodo con modifica/eliminazione (Annulla).
-- [x] **08 Money: panoramica**: tab Panoramica (default) e Movimenti con mese condiviso; box settimanale "Dove sono andati i soldi" (spesa più grande, acquisto più frequente ≥2 volte, categoria top con % vs settimana prima, frecce per le settimane passate); torta principale (cerchio = entrate, rosso uscite, verde rimasti, rimanenza al centro, avviso e torta tutta rossa se uscite > entrate); donut uscite per categoria (prime 6 + "Altre categorie") con legenda e %; entrate per fonte a barre orizzontali; barre entrate/uscite ultimi 6 mesi. Il banner delle ricorrenti è a livello di pagina (visibile in entrambi i tab).
-- [x] **07 Money: movimenti**: pagina Money con selettore mese, riepilogo (rimanenza, entrate, uscite), lista raggruppata per giorno con saldo del giorno, filtri tipo e categoria/fonte con totale filtrato; form entrata/uscita (importo, descrizione con suggerimenti a chip dalle descrizioni già usate, categoria/fonte a chip con creazione al volo, data Oggi/Ieri/altra, "Ripeti ogni mese"); modifica toccando la riga, eliminazione con "Annulla" nel toast; ricorrenti mensili con banner "Registra / Salta" e gestione (modifica, pausa, elimina).
 - [x] **06 To-do**: DayNavigator (Oggi/Domani/data/frecce), aggiungi, modifica inline, elimina, riordino con dnd-kit (maniglia; touch con delay 150ms), spunta, card di progresso, coriandoli + vibrazione al 100%, non completate in rosso nei giorni passati, "Sposta a domani/oggi" (singola o tutte), banner "Ieri sono rimaste N to-do", ricorrenti (ogni giorno / giorni specifici), streak al 100% e % ultimi 30 giorni.
+- [x] **07 Money: movimenti**: pagina Money con selettore mese, riepilogo (rimanenza, entrate, uscite), lista raggruppata per giorno con saldo del giorno, filtri tipo e categoria/fonte con totale filtrato; form entrata/uscita (importo, descrizione con suggerimenti a chip dalle descrizioni già usate, categoria/fonte a chip con creazione al volo, data Oggi/Ieri/altra, "Ripeti ogni mese"); modifica toccando la riga, eliminazione con "Annulla" nel toast; ricorrenti mensili con banner "Registra / Salta" e gestione (modifica, pausa, elimina).
+- [x] **08 Money: panoramica**: tab Panoramica (default) e Movimenti con mese condiviso; box settimanale "Dove sono andati i soldi" (spesa più grande, acquisto più frequente ≥2 volte, categoria top con % vs settimana prima, frecce per le settimane passate); torta principale (cerchio = entrate, rosso uscite, verde rimasti, rimanenza al centro, avviso e torta tutta rossa se uscite > entrate); donut uscite per categoria (prime 6 + "Altre categorie") con legenda e %; entrate per fonte a barre orizzontali; barre entrate/uscite ultimi 6 mesi. Il banner delle ricorrenti è a livello di pagina (visibile in entrambi i tab).
+- [x] **09 Sonno**: inserimento notte (giorno della sveglia con Oggi/Ieri/data, orari a letto/sveglia 24h con i target come segnaposto, anteprima ore dormite, qualità 1–5, note; una sola notte per giorno, controllo 30 min–16 h); obiettivi (letto, sveglia, ore) modificabili dall'icona in alto; card scura stile Screen 3 con ‹ settimana › o 30 giorni, KPI grandi (sonno medio, a letto medio, sveglia media) e tab "Ore dormite" (barre indaco, più chiare sotto l'obiettivo, linea dell'obiettivo) / "Orari" (barre fluttuanti letto→sveglia, linee tratteggiate dei target); card Regolarità 0–100 con spiegazione, scostamento medio dai target, debito di sonno della settimana; lista notti del periodo con modifica/eliminazione (Annulla).
 
-**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente, sezione Personale completa. Le altre sezioni mostrano "Sezione in costruzione". **Test:** 34 verdi. Sezioni attive: Personale, Money, Sonno. Build e lint puliti.
+**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente; sezioni **Personale**, **Money** e **Sonno** complete. Home, Fitness, Obiettivi, Check-in, Calendario e Impostazioni mostrano ancora "Sezione in costruzione". **Test:** 34 verdi (11 file). Build e lint puliti. La card "Sigarette" in Personale ora mostra davvero i € del mese, perché esistono le spese.
 
 ## 3. Decisioni prese
 
@@ -104,12 +104,22 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 | Lint: setState in useEffect (`TimeInput`) | Regola react-hooks | Pattern "stato derivato dalle props" (`prevValue`) |
 | Lint: refs during render (`TodoItem`) | Oggetto `useSortable` usato intero | Destrutturare il risultato |
 | Barre del grafico "invisibili" negli screenshot | Screenshot preso durante l'animazione | Nessun bug; animazione accorciata a 350ms |
+| Riepilogo Money su telefono: i tre importi si sovrapponevano | 3 colonne di `Stat` text-2xl in 390px | Rimanenza su tutta la riga (text-4xl), entrate/uscite sotto in 2 colonne |
+| Frecce della settimana quasi invisibili sulla card scura | `IconButton variant="ghost"` usa `text-text` (scuro) e la classe aggiunta non lo sovrascrive in modo affidabile | Sulle card `strong` usare `variant="strong"` + `bg-white/10` |
+| Titolo del box settimanale che andava a capo male su telefono | Titolo e totale sulla stessa riga flex | Titolo `basis-full sm:basis-auto`, totale e frecce sulla riga sotto |
+| Fetta "Altre" confusa con la categoria "Altro" | Nome troppo simile | Fetta di raggruppamento chiamata "Altre categorie" |
+| Barre "sotto l'obiettivo" del sonno quasi invisibili | Indaco al 50% di trasparenza su fondo scuro | Tinta più chiara: `color-mix(in srgb, var(--ul-sonno) 45%, white)` |
+| Lint: variabile `_lc` non usata nella destrutturazione | La regola no-unused-vars non ignora i prefissi `_` | Costruire l'oggetto esplicitamente |
+| Lint react-refresh: costante esportata da un `.tsx` (`QUALITY_LABELS`) | Regola "solo componenti nei .tsx" | Costante spostata in `sonno/stats.ts` |
+| Script Playwright: "strict mode violation" | Lo stesso testo (es. "Aggiungi spesa", "Cibo") compare nella pagina e nel dialog | Cercare dentro `p.getByRole('dialog')` |
+| `npx prettier --check src` segnala molti file vecchi | Prettier non era mai stato applicato a tutto il repo | Formattare **solo i file toccati** (`npx prettier --write src/features/<sezione>`), per non sporcare i diff |
 | `git commit --amend` + force push negato dall'ambiente | Policy: niente riscrittura della storia | Fare sempre commit di correzione normali, **mai amend/force push** |
 
 ## 5. Stato attuale
 
 - Working tree **pulito**, tutto committato e pushato. Nessun file a metà.
 - Nessun bug aperto noto.
+- Il bundle JS supera 500 kB (avviso di Vite, non un errore): da valutare il code-splitting per sezione nel Blocco 23.
 - Cose rimandate di proposito, da fare nei blocchi già previsti:
   - le 7 voci del foglio "+" sono placeholder (→ Blocco 20);
   - "Pianifica" to-do → calendario: il campo `Todo.eventId` esiste già (→ Blocco 15);
