@@ -1,6 +1,6 @@
 # UrLife — Handoff
 
-> Ultimo aggiornamento: handoff dopo il **Blocco 09**, branch `claude/affectionate-ramanujan-y7uvdx`.
+> Ultimo aggiornamento: handoff dopo il **Blocco 10**, branch `claude/affectionate-ramanujan-y7uvdx`.
 > Chi riparte: leggi questo file, poi `PIANO.md`, `DECISIONI.md` e `PROMPT-APP.md`.
 
 ---
@@ -50,7 +50,10 @@ src/
                       TransactionForm, CategoryPicker, Recurring (banner + gestione), api.ts, stats.ts (+ test)
   features/sonno/     SonnoPage (card scura stile Screen 3, grafici, regolarità, debito, lista notti),
                       NightForm (+ TargetsSheet), api.ts, stats.ts (+ test)
-  features/{home,fitness,obiettivi,checkin,calendario,impostazioni}/  vuote (.gitkeep)
+  features/obiettivi/ ObiettiviPage (3 colonne PC / 3 tab telefono, Attivi/Archivio, filtro area, dettaglio
+                      con ?id=), GoalCard, GoalDetail (pannello laterale PC / schermo intero telefono),
+                      GoalForm, api.ts, format.ts, stats.ts (+ test)
+  features/{home,fitness,checkin,calendario,impostazioni}/  vuote (.gitkeep)
   dev/UiShowcase.tsx  pagina interna /dev/ui con tutti i componenti
 ```
 
@@ -66,8 +69,9 @@ src/
 - [x] **07 Money: movimenti**: pagina Money con selettore mese, riepilogo (rimanenza, entrate, uscite), lista raggruppata per giorno con saldo del giorno, filtri tipo e categoria/fonte con totale filtrato; form entrata/uscita (importo, descrizione con suggerimenti a chip dalle descrizioni già usate, categoria/fonte a chip con creazione al volo, data Oggi/Ieri/altra, "Ripeti ogni mese"); modifica toccando la riga, eliminazione con "Annulla" nel toast; ricorrenti mensili con banner "Registra / Salta" e gestione (modifica, pausa, elimina).
 - [x] **08 Money: panoramica**: tab Panoramica (default) e Movimenti con mese condiviso; box settimanale "Dove sono andati i soldi" (spesa più grande, acquisto più frequente ≥2 volte, categoria top con % vs settimana prima, frecce per le settimane passate); torta principale (cerchio = entrate, rosso uscite, verde rimasti, rimanenza al centro, avviso e torta tutta rossa se uscite > entrate); donut uscite per categoria (prime 6 + "Altre categorie") con legenda e %; entrate per fonte a barre orizzontali; barre entrate/uscite ultimi 6 mesi. Il banner delle ricorrenti è a livello di pagina (visibile in entrambi i tab).
 - [x] **09 Sonno**: inserimento notte (giorno della sveglia con Oggi/Ieri/data, orari a letto/sveglia 24h con i target come segnaposto, anteprima ore dormite, qualità 1–5, note; una sola notte per giorno, controllo 30 min–16 h); obiettivi (letto, sveglia, ore) modificabili dall'icona in alto; card scura stile Screen 3 con ‹ settimana › o 30 giorni, KPI grandi (sonno medio, a letto medio, sveglia media) e tab "Ore dormite" (barre indaco, più chiare sotto l'obiettivo, linea dell'obiettivo) / "Orari" (barre fluttuanti letto→sveglia, linee tratteggiate dei target); card Regolarità 0–100 con spiegazione, scostamento medio dai target, debito di sonno della settimana; lista notti del periodo con modifica/eliminazione (Annulla).
+- [x] **10 Obiettivi: struttura**: form (titolo, perché, orizzonte Breve/Medio/Lungo, scadenza con scorciatoie per orizzonte + data, area a chip, progresso checklist o numerico con partenza/attuale/target/unità, obiettivo padre); PC 3 colonne con intestazione (priorità Alta/Media/Strategica) + pannello di dettaglio laterale; telefono 3 tab + dettaglio a schermo intero (il "back" lo chiude); card con area, countdown, badge "In ritardo", padre, barra e x/y; dettaglio con card scura (anello %, x/y, scadenza), step spuntabili/aggiungibili, aggiornamento del valore numerico, sotto-obiettivi con "Aggiungi", banner "100%: completare?" con coriandoli; menu Modifica / Completa / Abbandona / Riattiva / Elimina (con Annulla); vista Archivio (completati con data, abbandonati); filtro per area.
 
-**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente; sezioni **Personale**, **Money** e **Sonno** complete. Home, Fitness, Obiettivi, Check-in, Calendario e Impostazioni mostrano ancora "Sezione in costruzione". **Test:** 34 verdi (11 file). Build e lint puliti. La card "Sigarette" in Personale ora mostra davvero i € del mese, perché esistono le spese.
+**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente; sezioni **Personale**, **Money**, **Sonno** e **Obiettivi** (senza obiettivi collegati) complete. Home, Fitness, Check-in, Calendario e Impostazioni mostrano ancora "Sezione in costruzione". **Test:** 39 verdi (12 file). Build e lint puliti. La card "Sigarette" in Personale ora mostra davvero i € del mese, perché esistono le spese.
 
 ## 3. Decisioni prese
 
@@ -86,6 +90,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 - **Money:** i suggerimenti raggruppano per `descriptionKey` (mostrano l'ultima grafia usata e "×N"); scegliendo un suggerimento si imposta anche la categoria usata l'ultima volta, se non l'ho già scelta a mano. Le ricorrenti si chiedono solo per il **mese corrente** (i mesi saltati non si recuperano), dal giorno `min(dayOfMonth, fine mese)`; "Registra" crea il movimento in quel giorno, "Salta" segna il mese come gestito. Creando un movimento con "Ripeti ogni mese", il mese di quel movimento è già gestito. Eliminare una ricorrente scollega i movimenti (restano). Eliminare un movimento si annulla dal toast (`restoreTransaction` rimette il record e toglie il tombstone).
 - **Money, grafici:** il rosso/verde della torta principale e delle barre 6 mesi usa i token `danger`/`success` (richiesta esplicita del prompt); le categorie usano il colore salvato nella categoria. Il box settimanale conta solo le uscite; "acquisto più frequente" richiede almeno 2 acquisti (a parità vince il totale più alto); il confronto della categoria top è con la stessa categoria nella settimana prima (`change` null se prima era 0).
 - **Sonno:** gli orari si confrontano sull'asse "sera" (minuti dalle 18:00, `toEvening`/`fromEvening`), così le medie a cavallo della mezzanotte sono giuste (23:30 e 00:30 → 00:00). Il letto è il giorno prima se il suo orario è ≥ di quello della sveglia. Regolarità = 100·(1 − SD media/90 min), SD di letto e sveglia sulle notti degli ultimi 7 giorni (fino a oggi o alla fine del periodo mostrato), servono ≥2 notti. Debito = somma di (obiettivo − dormito) sulle sole notti registrate della settimana lun–dom dell'ultimo giorno mostrato (le notti mancanti non contano). Scostamento dai target con segno (+ = più tardi). Il form, se mancano gli orari, usa i target.
+- **Obiettivi:** colori orizzonte = token `accent` (breve), `warning` (medio), `sonno` (lungo, blu/viola); area Lavoro usa il token `calendario`, Altro `text-muted`. Ordinamento: orizzonte, poi scadenza più vicina (senza scadenza in fondo), poi `order` (= timestamp di creazione); niente drag. Gerarchia: il padre deve avere un orizzonte **strettamente più lungo** (lungo → medio/breve, medio → breve), quindi niente cicli; il form scollega un padre diventato non valido e blocca il cambio di orizzonte se un figlio non sarebbe più "più corto". Progresso: un obiettivo con figli (non abbandonati) = media semplice dei figli, ricorsiva (i propri step allora non contano, è scritto nel dettaglio); figli completati = 100%; un obiettivo completato = 100%. Numerico: `(attuale − partenza) / (target − partenza)` limitato 0..1, funziona anche in discesa (peso). "In ritardo" = attivo con scadenza < oggi. Il completamento è sempre manuale (banner al 100%). Eliminare un obiettivo scollega i figli (Annulla li ricollega). Il dettaglio è nell'URL (`?id=`) così il tasto indietro del telefono lo chiude. Il tipo `linked` non è ancora nel form (→ Blocco 11).
 - **Grafici** (seguendo la skill dataviz): barre sottili con raggio 4 in alto, griglia orizzontale discreta, tooltip `TooltipBox`, linea del limite tratteggiata ed etichettata (le barre non vengono colorate per stato), `animationDuration` breve.
 - **Lint:** la regola react-refresh vuole che i file `.tsx` esportino solo componenti (le utilità vanno in `.ts`). La regola react-hooks del compilatore vieta `setState` dentro `useEffect` e l'accesso a oggetti che contengono ref durante il render (per `useSortable` destrutturare subito).
 
@@ -113,6 +118,8 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 | Lint react-refresh: costante esportata da un `.tsx` (`QUALITY_LABELS`) | Regola "solo componenti nei .tsx" | Costante spostata in `sonno/stats.ts` |
 | Script Playwright: "strict mode violation" | Lo stesso testo (es. "Aggiungi spesa", "Cibo") compare nella pagina e nel dialog | Cercare dentro `p.getByRole('dialog')` |
 | `npx prettier --check src` segnala molti file vecchi | Prettier non era mai stato applicato a tutto il repo | Formattare **solo i file toccati** (`npx prettier --write src/features/<sezione>`), per non sporcare i diff |
+| Script Playwright: dati scritti a mano in IndexedDB non comparivano | `useLiveQuery` di Dexie vede solo le scritture fatte con Dexie | Dopo `page.evaluate` sull'IndexedDB grezzo fare `page.reload()` |
+| Due pulsanti arancioni sfalsati in alto a destra (Obiettivi, PC) | Azione nel `PageHeader` accanto al "+" globale | Azione principale nella riga dei filtri (`ml-auto`), come in Sonno |
 | `git commit --amend` + force push negato dall'ambiente | Policy: niente riscrittura della storia | Fare sempre commit di correzione normali, **mai amend/force push** |
 
 ## 5. Stato attuale
@@ -128,16 +135,15 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 
 ## 6. Prossimi passi
 
-**Prossimo: Blocco 10 — Obiettivi: struttura, orizzonti e gerarchia** (vedi `PIANO.md`, riferimento `docs/riferimenti/screen-4-obiettivi.jpg`)
-- Pagina `src/features/obiettivi/ObiettiviPage.tsx` registrata in `PAGES`.
-- Entità `Goal` già definita in `db/types.ts` (titolo, perché, orizzonte short/medium/long, scadenza, area, progressType checklist/numeric/linked, steps, valori, stato, parentId, recurrence).
-- Layout Screen 4: PC 3 colonne (Breve/Medio/Lungo) + pannello di dettaglio laterale; telefono 3 tab + dettaglio a schermo intero.
-- Ordinamento per priorità (campo `order`) poi scadenza; giorni rimanenti; badge "in ritardo"; stati; archivio completati; progresso aggregato del padre = media semplice dei figli (decisione 41).
-- Finito quando: creo un obiettivo lungo con due figli, spunto gli step e il padre si aggiorna; l'ordinamento è corretto.
+**Prossimo: Blocco 11 — Obiettivi: progresso automatico e obiettivi Money** (vedi `PIANO.md`)
+- Motore "fonti dati" per `progressType: 'linked'` (`GoalLink` già in `db/types.ts`): `money.income.month`, `money.expense.cap.month`, `sleep.avgHours` (le fonti Fitness arrivano nei Blocchi 16–19). Aggiungere l'opzione "Collegato" al `GoalForm` (oggi solo Checklist / Numerico) e calcolare il progresso in `stats.ts` (oggi `ownProgress` usa `currentValue` anche per i collegati).
+- Obiettivo entrate mensili e tetto uscite: stessa entità `Goal` con `recurrence: 'monthly'`, creabili/modificabili sia da Money sia da Obiettivi; storico in `goalPeriods` (mese raggiunto/mancato); tetto: barra gialla 80% / rossa 100% (`limitTone(value, limit, false)`), toast al superamento + badge in Money e Obiettivi.
+- Banner di conferma del completamento per i collegati al 100% (decisione 43): il banner esiste già nel dettaglio, va esteso.
+- Finito quando: tetto 100 €, spese per 120 € → barra rossa, toast e badge in Money e in Obiettivi.
 
 **Poi:**
-- **Blocco 11 — Obiettivi: progresso automatico e obiettivi Money** (fonti dati: Money entrate/uscite del mese, Sonno ore medie; tetto uscite giallo 80% / rosso 100% con toast e badge).
 - **Blocco 12 — Check-in: flusso domande, streak e promemoria**.
+- **Blocco 13 — Check-in: grafici e heatmap**.
 
 ## 7. Come avviare e testare
 
@@ -145,7 +151,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 npm install          # dipendenze
 npm run dev          # http://localhost:5173  (pagina componenti: /dev/ui)
 npm run build        # tsc -b + build di produzione (deve passare senza errori)
-npm test             # Vitest (34 test)
+npm test             # Vitest (39 test)
 npm run lint         # ESLint (deve risultare pulito)
 ```
 
