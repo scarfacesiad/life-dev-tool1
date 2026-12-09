@@ -7,7 +7,17 @@ import { AddictionCard } from './AddictionCard'
 import { AddictionForm } from './AddictionForm'
 import { AddMinutesSheet } from './AddMinutesSheet'
 import { HistorySheet } from './HistorySheet'
-import { deleteAddiction, setArchived, useAddictions, useArchivedAddictions, useDayTotals } from './api'
+import {
+  deleteAddiction,
+  setArchived,
+  useAddictions,
+  useArchivedAddictions,
+  useDayTotals,
+  useMonthCategorySpend,
+} from './api'
+import { StatsPanel } from './StatsPanel'
+import { monthOfDay } from '@/lib/dates'
+import { formatEuro } from '@/lib/money'
 
 export function DipendenzeTab() {
   const today = useToday()
@@ -73,10 +83,13 @@ export function DipendenzeTab() {
                 },
                 onDelete: () => setToDelete(a),
               }}
+              footer={<SpendFooter addiction={a} month={monthOfDay(today)} />}
             />
           ))}
         </div>
       )}
+
+      {addictions.length > 0 && <StatsPanel addictions={addictions} today={today} />}
 
       {archived.length > 0 && (
         <details className="mt-8">
@@ -116,5 +129,17 @@ export function DipendenzeTab() {
         }}
       />
     </>
+  )
+}
+
+/** "Questo mese: 45,00 € in sigarette" se la dipendenza è collegata a una categoria di spesa. */
+function SpendFooter({ addiction, month }: { addiction: Addiction; month: string }) {
+  const spent = useMonthCategorySpend(addiction.expenseCategoryId, month)
+  if (!spent) return null
+  return (
+    <p className="mt-3 text-center text-xs text-muted">
+      Questo mese: <span className="font-semibold text-text">{formatEuro(spent)}</span> spesi in{' '}
+      {addiction.name.toLowerCase()}
+    </p>
   )
 }

@@ -143,3 +143,16 @@ export function formatAmount(a: Pick<Addiction, 'kind'>, amount: number) {
   const m = Math.round(amount % 60)
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`
 }
+
+/** Spesa del mese nella categoria collegata (es. Sigarette), in centesimi. */
+export function useMonthCategorySpend(categoryId: ID | null, month: string) {
+  return useLive(
+    async () => {
+      if (!categoryId) return 0
+      const list = await db.transactions.where('categoryId').equals(categoryId).toArray()
+      return list.filter((t) => t.type === 'expense' && t.day.startsWith(month)).reduce((s, t) => s + t.amount, 0)
+    },
+    [categoryId, month],
+    0,
+  )
+}
