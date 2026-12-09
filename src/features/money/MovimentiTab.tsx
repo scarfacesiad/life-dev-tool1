@@ -21,14 +21,19 @@ import {
   useMoneyCategories,
   useMonthTransactions,
 } from './api'
-import { RecurringDueBanner, RecurringSheet } from './Recurring'
+import { RecurringSheet } from './Recurring'
 import { TransactionForm } from './TransactionForm'
 
 type TypeFilter = TransactionType | 'all'
 
-export function MovimentiTab() {
+export function MovimentiTab({
+  month,
+  onMonthChange: setMonth,
+}: {
+  month: string
+  onMonthChange: (m: string) => void
+}) {
   const today = useToday()
-  const [month, setMonth] = useState(() => monthOfDay(today))
   const [type, setType] = useState<TypeFilter>('all')
   const [categoryId, setCategoryId] = useState<ID | 'all'>('all')
   const [form, setForm] = useState<{ type: TransactionType; tx?: Transaction } | null>(null)
@@ -60,8 +65,6 @@ export function MovimentiTab() {
 
   return (
     <>
-      <RecurringDueBanner />
-
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <MonthNavigator month={month} current={monthOfDay(today)} onChange={setMonth} />
         <div className="flex flex-wrap gap-2">

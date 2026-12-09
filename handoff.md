@@ -1,6 +1,6 @@
 # UrLife — Handoff
 
-> Ultimo aggiornamento: dopo il **Blocco 07**, branch `claude/affectionate-ramanujan-y7uvdx`.
+> Ultimo aggiornamento: dopo il **Blocco 08**, branch `claude/affectionate-ramanujan-y7uvdx`.
 > Chi riparte: leggi questo file, poi `PIANO.md`, `DECISIONI.md` e `PROMPT-APP.md`.
 
 ---
@@ -45,8 +45,9 @@ src/
                       numbers.ts, time.ts (normalizeTime "930"→"09:30"), status.ts (limitTone 80%),
                       confetti.ts, useToday.ts, useNow.ts, swatches.ts, cn.ts
   features/personale/ PersonalePage (tab ?tab=todo), dipendenze/*, todo/*
-  features/money/     MoneyPage, MovimentiTab (lista+filtri), TransactionForm, CategoryPicker,
-                      Recurring (banner conferma + gestione), api.ts (+ test)
+  features/money/     MoneyPage (tab Panoramica / ?tab=movimenti, mese condiviso), OverviewTab (grafici),
+                      WeeklyBox ("Dove sono andati i soldi", riusabile in Home), MovimentiTab (lista+filtri),
+                      TransactionForm, CategoryPicker, Recurring (banner + gestione), api.ts, stats.ts (+ test)
   features/{home,fitness,sonno,obiettivi,checkin,calendario,impostazioni}/  vuote (.gitkeep)
   dev/UiShowcase.tsx  pagina interna /dev/ui con tutti i componenti
 ```
@@ -59,10 +60,11 @@ src/
 - [x] **03 Modello dati**: 25 tabelle Dexie, repository generico con tombstones, impostazioni tipizzate, seed (4 dipendenze di esempio, categorie entrate/uscite, 5 categorie calendario, 5 domande check-in), giorno logico con fine giornata alle 04:00.
 - [x] **04 Dipendenze (inserimento)**: CRUD, emoji, colore, tipo conteggio/tempo, limite; +1/–1; timer persistente (salva `timerStartedAt`); "+min" con scelte rapide; storico per giorno con orari modificabili e aggiunta manuale; archivio; card gialla dall'80% e rossa oltre il limite.
 - [x] **05 Statistiche dipendenze**: grafico a barre 7/30 giorni con linea del limite, media, ultimi 7 gg vs 7 precedenti (↑/↓ %), streak sotto il limite (o a zero se non c'è limite), record; footer "Questo mese: X € spesi in sigarette" (legge le transazioni della categoria collegata; appare quando ci saranno spese).
+- [x] **08 Money: panoramica**: tab Panoramica (default) e Movimenti con mese condiviso; box settimanale "Dove sono andati i soldi" (spesa più grande, acquisto più frequente ≥2 volte, categoria top con % vs settimana prima, frecce per le settimane passate); torta principale (cerchio = entrate, rosso uscite, verde rimasti, rimanenza al centro, avviso e torta tutta rossa se uscite > entrate); donut uscite per categoria (prime 6 + "Altre categorie") con legenda e %; entrate per fonte a barre orizzontali; barre entrate/uscite ultimi 6 mesi. Il banner delle ricorrenti è a livello di pagina (visibile in entrambi i tab).
 - [x] **07 Money: movimenti**: pagina Money con selettore mese, riepilogo (rimanenza, entrate, uscite), lista raggruppata per giorno con saldo del giorno, filtri tipo e categoria/fonte con totale filtrato; form entrata/uscita (importo, descrizione con suggerimenti a chip dalle descrizioni già usate, categoria/fonte a chip con creazione al volo, data Oggi/Ieri/altra, "Ripeti ogni mese"); modifica toccando la riga, eliminazione con "Annulla" nel toast; ricorrenti mensili con banner "Registra / Salta" e gestione (modifica, pausa, elimina).
 - [x] **06 To-do**: DayNavigator (Oggi/Domani/data/frecce), aggiungi, modifica inline, elimina, riordino con dnd-kit (maniglia; touch con delay 150ms), spunta, card di progresso, coriandoli + vibrazione al 100%, non completate in rosso nei giorni passati, "Sposta a domani/oggi" (singola o tutte), banner "Ieri sono rimaste N to-do", ricorrenti (ogni giorno / giorni specifici), streak al 100% e % ultimi 30 giorni.
 
-**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente, sezione Personale completa. Le altre sezioni mostrano "Sezione in costruzione". **Test:** 26 verdi. Anche la sezione Money (movimenti) è attiva. Build e lint puliti.
+**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente, sezione Personale completa. Le altre sezioni mostrano "Sezione in costruzione". **Test:** 29 verdi. Sezioni attive: Personale e Money. Build e lint puliti.
 
 ## 3. Decisioni prese
 
@@ -79,6 +81,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 - **Dipendenze:** `AddictionEvent.amount` = 1 per i conteggi, minuti per il tempo. Il timer salva l'evento sul giorno logico dell'**inizio**. Il confronto settimanale è a **7 giorni mobili** (ultimi 7 vs 7 precedenti). La media conta solo i giorni da quando la dipendenza è tracciata (createdAt o primo evento). Senza limite, la streak conta i giorni a zero.
 - **To-do:** `status` = open | done | moved. "Sposta" porta a `max(giorno+1, oggi)`. Le "spostate" non contano nel progresso né nello storico. Le ricorrenti hanno `skipDays` (un'istanza eliminata non viene rigenerata) e vengono generate solo per oggi e i giorni futuri (`ensureRecurringForDay`). Quando si elimina una ricorrenza, le istanze passate restano e vengono scollegate. La streak al 100% conta oggi solo se è già completo.
 - **Money:** i suggerimenti raggruppano per `descriptionKey` (mostrano l'ultima grafia usata e "×N"); scegliendo un suggerimento si imposta anche la categoria usata l'ultima volta, se non l'ho già scelta a mano. Le ricorrenti si chiedono solo per il **mese corrente** (i mesi saltati non si recuperano), dal giorno `min(dayOfMonth, fine mese)`; "Registra" crea il movimento in quel giorno, "Salta" segna il mese come gestito. Creando un movimento con "Ripeti ogni mese", il mese di quel movimento è già gestito. Eliminare una ricorrente scollega i movimenti (restano). Eliminare un movimento si annulla dal toast (`restoreTransaction` rimette il record e toglie il tombstone).
+- **Money, grafici:** il rosso/verde della torta principale e delle barre 6 mesi usa i token `danger`/`success` (richiesta esplicita del prompt); le categorie usano il colore salvato nella categoria. Il box settimanale conta solo le uscite; "acquisto più frequente" richiede almeno 2 acquisti (a parità vince il totale più alto); il confronto della categoria top è con la stessa categoria nella settimana prima (`change` null se prima era 0).
 - **Grafici** (seguendo la skill dataviz): barre sottili con raggio 4 in alto, griglia orizzontale discreta, tooltip `TooltipBox`, linea del limite tratteggiata ed etichettata (le barre non vengono colorate per stato), `animationDuration` breve.
 - **Lint:** la regola react-refresh vuole che i file `.tsx` esportino solo componenti (le utilità vanno in `.ts`). La regola react-hooks del compilatore vieta `setState` dentro `useEffect` e l'accesso a oggetti che contengono ref durante il render (per `useSortable` destrutturare subito).
 
@@ -111,14 +114,15 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 
 ## 6. Prossimi passi
 
-**Prossimo: Blocco 08 — Money: panoramica mensile e box settimanale** (vedi `PIANO.md`)
-- Aggiungere a `MoneyPage` i tab "Panoramica" (default) e "Movimenti" (`?tab=movimenti`, come Personale); spostare il riepilogo del mese nella panoramica se serve.
-- Torta principale (rosso uscite / verde rimasti, avviso se uscite > entrate), donut per categoria, entrate per fonte, barre ultimi 6 mesi (seguire la skill dataviz e `components/charts`).
-- Box "Dove sono andati i soldi" (settimana lun–dom): spesa più grande, acquisto più frequente per `descriptionKey`, categoria top vs settimana precedente. Logica pura in un file `.ts` con test.
-- Finito quando: i grafici corrispondono ai movimenti inseriti; test unitari sul box settimanale.
+**Prossimo: Blocco 09 — Sonno** (vedi `PIANO.md`)
+- Pagina `src/features/sonno/SonnoPage.tsx` registrata in `PAGES` di `src/App.tsx`.
+- Inserimento ora a letto / sveglia con `TimeInput` (gestire la mezzanotte: se letto > sveglia, il letto è il giorno prima); la notte appartiene al **giorno della sveglia** (`SleepEntry.day`, indice unico: una sola voce per notte); qualità 1–5, note.
+- Target (ora a letto, sveglia, ore) nelle impostazioni (`settings`, vedi `db/settings.ts`).
+- Stile Screen 3 (KPI grandi, ‹ settimana ›, tab a pillola); grafico ore 7/30 giorni con linea obiettivo; barre fluttuanti degli orari.
+- Medie, regolarità 0–100 (deviazione standard in minuti di letto/sveglia ultimi 7 giorni, spiegazione visibile), scostamento dai target, debito di sonno settimanale. Logica in `.ts` con test.
+- Finito quando: inserisco 23:40→07:10 e vedo 7h 30m sul giorno giusto; test su durata, regolarità, debito.
 
 **Poi:**
-- **Blocco 09 — Sonno** (inserimento letto→sveglia con passaggio della mezzanotte, notte = giorno della sveglia, stile Screen 3, grafico ore con obiettivo, barre fluttuanti degli orari, regolarità 0–100, debito di sonno).
 - **Blocco 10 — Obiettivi: struttura, orizzonti, gerarchia** (layout lista + dettaglio dello Screen 4).
 - **Blocco 11 — Obiettivi Money** (entrate mensili e tetto uscite, badge e toast).
 
@@ -128,7 +132,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 npm install          # dipendenze
 npm run dev          # http://localhost:5173  (pagina componenti: /dev/ui)
 npm run build        # tsc -b + build di produzione (deve passare senza errori)
-npm test             # Vitest (26 test)
+npm test             # Vitest (29 test)
 npm run lint         # ESLint (deve risultare pulito)
 ```
 

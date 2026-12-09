@@ -43,6 +43,15 @@ export function useMonthTransactions(month: MonthKey) {
   )
 }
 
+/** Movimenti tra due giorni inclusi. */
+export function useTransactionsBetween(from: DayKey, to: DayKey) {
+  return useLive(
+    () => db.transactions.where('day').between(from, to, true, true).toArray(),
+    [from, to],
+    [] as Transaction[],
+  )
+}
+
 /** Tutti i movimenti di un tipo (per i suggerimenti delle descrizioni). */
 export function useTransactionsOfType(type: TransactionType) {
   return useLive(
