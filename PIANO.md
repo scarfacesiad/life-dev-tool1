@@ -5,7 +5,7 @@
 
 ## Checklist
 
-- [ ] Blocco 00 — Setup progetto
+- [x] Blocco 00 — Setup progetto
 - [ ] Blocco 01 — Design tokens, temi base e componenti UI
 - [ ] Blocco 02 — Layout e navigazione (PC + telefono)
 - [ ] Blocco 03 — Modello dati Dexie e livello repository

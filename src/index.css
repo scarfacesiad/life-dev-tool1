@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+
+:root {
+  font-family: 'Manrope Variable', system-ui, sans-serif;
+}
