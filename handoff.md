@@ -1,0 +1,134 @@
+# UrLife — Handoff
+
+> Ultimo aggiornamento: dopo il **Blocco 06** (commit `9b5bec0`), branch `claude/affectionate-ramanujan-y7uvdx`.
+> Chi riparte: leggi questo file, poi `PIANO.md`, `DECISIONI.md` e `PROMPT-APP.md`.
+
+---
+
+## 1. Obiettivo del progetto
+
+**UrLife** è un'app personale di life tracking, in italiano, per una sola persona, su PC e telefono. Valuta €, date gg/mm/aaaa, settimana da lunedì, orario 24h. Sezioni: Home, Personale (dipendenze + to-do), Fitness, Money, Sonno, Obiettivi, Check-in, Calendario (clone di Google Calendar), Impostazioni.
+
+**Stack:** Vite 8 + React 19 + TypeScript 6, Tailwind CSS 4 (config CSS-first in `src/index.css`), Dexie 4 (IndexedDB, solo locale, niente backend), Recharts 3, date-fns 4 (locale `it`), @dnd-kit (core, sortable, modifiers, utilities), lucide-react (icone), font Manrope self-hosted (`@fontsource-variable/manrope`), Vitest + jsdom + fake-indexeddb per i test. `vite-plugin-pwa` è installato ma **non ancora configurato** (Blocco 23).
+
+**Documenti:**
+- `PROMPT-APP.md`: prompt originale dell'app + REGOLE DI LAVORO (un blocco alla volta, commit "Blocco XX — titolo", report di 3–5 righe, fermarsi e chiedere se cambia il piano).
+- `DECISIONI.md`: le risposte 1–61 alle domande della Fase 1 (valgono sopra il prompt dove specificano).
+- `PIANO.md`: i 24 blocchi (00–23) con checklist e criterio di "finito".
+- `docs/METODO-LAVORO.md`: i 3 prompt del metodo (incluso il formato di questo handoff).
+- `docs/riferimenti/`: screenshot di riferimento (Screen 5, Google Calendar, **non presente**).
+- `docs/SPEC.md`: bozza vecchia, **superata**: ignorarla.
+
+**Struttura cartelle:**
+```
+src/
+  main.tsx            applica il tema prima del render, monta <App/>
+  App.tsx             provider (Theme, Toast, Router, QuickAdd) + rotte; mappa PAGES per sezione
+  index.css           Tailwind + @theme inline che collega --color-* alle variabili runtime --ul-*
+  app/                shell: AppShell (sidebar PC, bottom nav + "Altro" mobile, FAB "+"),
+                      sections.ts (elenco sezioni/icone/colori), PageHeader, QuickAdd (foglio "+"),
+                      ThemeToggle, SettingsSync (applica dayEndHour), SectionPlaceholder
+  theme/              tokens.ts (DEFAULT_PALETTES chiaro/scuro, tokenVar, applyPalette),
+                      themeSettings.ts (load/save localStorage "urlife.theme", applyTheme),
+                      ThemeProvider.tsx (useTheme: mode light/dark/auto)
+  components/ui/      Card, CardHeader, Stat, Button, IconButton, QuickAction, SegmentedControl,
+                      ProgressBar, ProgressRing, Badge, EmptyState, NumberStepper, Field (TextField,
+                      TextArea, Select, Switch), Overlay (Sheet, ConfirmDialog), Toast (useToast),
+                      ColorPicker, Menu (⋮), TimeInput (24h), DayNavigator — esportati da index.ts
+  components/charts/  chartProps.ts (axisProps, gridProps, barCursor), TooltipBox.tsx
+  db/                 types.ts (tutti i tipi), db.ts (Dexie, 25 tabelle, seed su 'populate'),
+                      seed.ts (dati di default), repo.ts (createRepo + `repos.*`), settings.ts
+                      (SettingsMap tipizzata, getSetting/setSetting/useSetting), hooks.ts (useLive),
+                      ids.ts (newId, nowIso)
+  lib/                dates.ts (giorno logico, formattazione IT), money.ts (centesimi, parse/format €),
+                      numbers.ts, time.ts (normalizeTime "930"→"09:30"), status.ts (limitTone 80%),
+                      confetti.ts, useToday.ts, useNow.ts, swatches.ts, cn.ts
+  features/personale/ PersonalePage (tab ?tab=todo), dipendenze/*, todo/*
+  features/{home,fitness,money,sonno,obiettivi,checkin,calendario,impostazioni}/  vuote (.gitkeep)
+  dev/UiShowcase.tsx  pagina interna /dev/ui con tutti i componenti
+```
+
+## 2. Cosa abbiamo fatto finora
+
+- [x] **00 Setup progetto**: Vite/React/TS/Tailwind, ESLint, Prettier, Vitest, struttura cartelle.
+- [x] **01 Design tokens e componenti UI**: tutti i colori sono variabili CSS `--ul-*`, palette chiara (Screen 1–2) e scura (blu notte Screen 3); componenti base; `/dev/ui`.
+- [x] **02 Layout e navigazione**: sidebar grafite su PC (≥768px) con toggle tema a icone; su telefono bottom bar a pillola (Home, Personale, Money, Obiettivi, Calendario) + "Altro" (Fitness, Sonno, Check-in, Impostazioni, Aspetto); "+" in alto a destra su PC, flottante su mobile. Il foglio "+" ha 7 voci che per ora mostrano solo un toast "in arrivo" (diventano form nel Blocco 20).
+- [x] **03 Modello dati**: 25 tabelle Dexie, repository generico con tombstones, impostazioni tipizzate, seed (4 dipendenze di esempio, categorie entrate/uscite, 5 categorie calendario, 5 domande check-in), giorno logico con fine giornata alle 04:00.
+- [x] **04 Dipendenze (inserimento)**: CRUD, emoji, colore, tipo conteggio/tempo, limite; +1/–1; timer persistente (salva `timerStartedAt`); "+min" con scelte rapide; storico per giorno con orari modificabili e aggiunta manuale; archivio; card gialla dall'80% e rossa oltre il limite.
+- [x] **05 Statistiche dipendenze**: grafico a barre 7/30 giorni con linea del limite, media, ultimi 7 gg vs 7 precedenti (↑/↓ %), streak sotto il limite (o a zero se non c'è limite), record; footer "Questo mese: X € spesi in sigarette" (legge le transazioni della categoria collegata; appare quando ci saranno spese).
+- [x] **06 To-do**: DayNavigator (Oggi/Domani/data/frecce), aggiungi, modifica inline, elimina, riordino con dnd-kit (maniglia; touch con delay 150ms), spunta, card di progresso, coriandoli + vibrazione al 100%, non completate in rosso nei giorni passati, "Sposta a domani/oggi" (singola o tutte), banner "Ieri sono rimaste N to-do", ricorrenti (ogni giorno / giorni specifici), streak al 100% e % ultimi 30 giorni.
+
+**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente, sezione Personale completa. Le altre sezioni mostrano "Sezione in costruzione". **Test:** 21 verdi. Build e lint puliti.
+
+## 3. Decisioni prese
+
+Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome UrLife; tema chiaro di default; accent arancio-corallo; Manrope; **giornata che finisce alle 04:00**; giallo all'80%; niente avatar 3D, chatbot, acqua, PIN o pisolini; tetto spese **globale**; calendario con RRULE ed eccezioni; deploy Vercel; codice in inglese, UI e commit in italiano.
+
+**Scelte tecniche e di design prese durante lo sviluppo (non nel prompt):**
+- **Colori:** le variabili runtime si chiamano `--ul-<token>` e le imposta `applyPalette()` su `<html>`. Tailwind le espone come `bg-surface`, `text-muted` (= token `text-muted`), `bg-accent`, `text-on-strong`, `bg-sonno`… In SVG/Recharts si usa `tokenVar('accent')` (→ `var(--ul-accent)`, funziona come `fill`). I colori scelti dall'utente per categorie e dipendenze sono hex salvati nel record (non dipendono dalla modalità).
+- **Tema:** salvato in localStorage `urlife.theme` (`{mode, palettes:{light:{},dark:{}}}`), non in IndexedDB, così si applica prima del primo render. Nel Blocco 22 va incluso nel backup JSON.
+- **Dark mode:** classe `.dark` su `<html>` (`@custom-variant dark`).
+- **Importi in centesimi interi.** `formatEuro` usa `useGrouping: 'always'` → "1.500,00 €" (il default it-IT scrive "1500"). Per questo `lib` in tsconfig è ES2023.
+- **Orari:** si usa **sempre `TimeInput`** (testo hh:mm 24h) e mai `<input type="time">`, che mostra AM/PM sui dispositivi non italiani. Per un orario di un giorno logico si usa `dayTimeToDate(day, 'HH:mm')`: gli orari prima delle 04:00 cadono nella data successiva.
+- **Giorno logico:** `logicalDay(date)` sottrae `dayEndHour` ore. `setDayEndHour` è globale e viene sincronizzato dalle impostazioni da `SettingsSync`. Nei componenti si usa `useToday()` (si aggiorna da solo).
+- **Eliminazioni:** `repos.X.remove(id)` cancella e scrive in `tombstones` (per la sync futura). Tutte le scritture passano dai repository (`updatedAt` automatico).
+- **Dipendenze:** `AddictionEvent.amount` = 1 per i conteggi, minuti per il tempo. Il timer salva l'evento sul giorno logico dell'**inizio**. Il confronto settimanale è a **7 giorni mobili** (ultimi 7 vs 7 precedenti). La media conta solo i giorni da quando la dipendenza è tracciata (createdAt o primo evento). Senza limite, la streak conta i giorni a zero.
+- **To-do:** `status` = open | done | moved. "Sposta" porta a `max(giorno+1, oggi)`. Le "spostate" non contano nel progresso né nello storico. Le ricorrenti hanno `skipDays` (un'istanza eliminata non viene rigenerata) e vengono generate solo per oggi e i giorni futuri (`ensureRecurringForDay`). Quando si elimina una ricorrenza, le istanze passate restano e vengono scollegate. La streak al 100% conta oggi solo se è già completo.
+- **Grafici** (seguendo la skill dataviz): barre sottili con raggio 4 in alto, griglia orizzontale discreta, tooltip `TooltipBox`, linea del limite tratteggiata ed etichettata (le barre non vengono colorate per stato), `animationDuration` breve.
+- **Lint:** la regola react-refresh vuole che i file `.tsx` esportino solo componenti (le utilità vanno in `.ts`). La regola react-hooks del compilatore vieta `setState` dentro `useEffect` e l'accesso a oggetti che contengono ref durante il render (per `useSortable` destrutturare subito).
+
+## 4. Errori e come sono stati risolti
+
+| Problema | Causa | Soluzione |
+|---|---|---|
+| Ciclo di variabili CSS | `@theme inline { --color-bg: var(--color-bg) }` | Variabili runtime rinominate `--ul-*` |
+| Card che uscivano dallo schermo su mobile | Elementi grid/flex con `min-width:auto` | `min-w-0` su `Card`, `flex-wrap` in `CardHeader` |
+| "Auto" tagliato nella sidebar | Toggle tema troppo largo | Prop `compact` (solo icone) |
+| Voce attiva bottom bar invisibile in dark | `bg-surface` simile a `surface-strong` | Voce attiva `bg-on-strong text-surface-strong` |
+| `formatEuro(123450)` = "1234,50 €" | Regola CLDR it-IT (niente separatore a 4 cifre) | `useGrouping: 'always'` + lib ES2023 |
+| Errori TS nel repository generico | `EntityTable<T,'id'>` con T generico | Parametro tipizzato `Table<T, ID, any>` |
+| Orari "09:56 PM" | `<input type="time">` segue la lingua del sistema | Componente `TimeInput` 24h |
+| Testo dei pulsanti a capo nelle card | — | `whitespace-nowrap` in `Button`; testi più corti ("Avvia", "+min") |
+| Lint: setState in useEffect (`TimeInput`) | Regola react-hooks | Pattern "stato derivato dalle props" (`prevValue`) |
+| Lint: refs during render (`TodoItem`) | Oggetto `useSortable` usato intero | Destrutturare il risultato |
+| Barre del grafico "invisibili" negli screenshot | Screenshot preso durante l'animazione | Nessun bug; animazione accorciata a 350ms |
+| `git commit --amend` + force push negato dall'ambiente | Policy: niente riscrittura della storia | Fare sempre commit di correzione normali, **mai amend/force push** |
+
+## 5. Stato attuale
+
+- Working tree **pulito**, tutto committato e pushato. Nessun file a metà.
+- Nessun bug aperto noto.
+- Cose rimandate di proposito, da fare nei blocchi già previsti:
+  - le 7 voci del foglio "+" sono placeholder (→ Blocco 20);
+  - "Pianifica" to-do → calendario: il campo `Todo.eventId` esiste già (→ Blocco 15);
+  - l'orario della notifica del check-in, `dayEndHour` e il nome del saluto sono in `settings` ma non ancora modificabili da UI (→ Blocco 22);
+  - la cartella `dev-dist` è ignorata da git (servirà per la PWA).
+
+## 6. Prossimi passi
+
+**Prossimo: Blocco 07 — Money: movimenti** (vedi `PIANO.md`)
+- Pagina `src/features/money/MoneyPage.tsx` registrata in `PAGES` di `src/App.tsx` (come Personale).
+- Form entrata (importo, data, fonte, descrizione) e uscita (importo, data, categoria, **descrizione con suggerimenti** dalle descrizioni già usate). Usare `parseEuro`/`formatEuro` e salvare `descriptionKey = normalizeDescription(desc)`.
+- Categorie e fonti di default dal seed (`moneyCategories`, campo `type`), più la creazione di nuove al volo.
+- Lista filtrabile per mese, tipo, categoria/fonte; modifica ed eliminazione.
+- Movimenti ricorrenti mensili (`recurringTransactions`) registrati **solo dopo conferma**.
+- Finito quando: aggiungo "Monster", la seconda volta mi viene suggerito, lo ritrovo dopo il ricaricamento e i filtri funzionano.
+
+**Poi:**
+- **Blocco 08 — Money: panoramica mensile** (torta rosso uscite / verde rimasti con avviso se uscite > entrate, donut per categoria, entrate per fonte, barre ultimi 6 mesi, box settimanale "Dove sono andati i soldi" con spesa più grande, acquisto più frequente, categoria top vs settimana precedente).
+- **Blocco 09 — Sonno** (inserimento letto→sveglia con passaggio della mezzanotte, notte = giorno della sveglia, stile Screen 3, grafico ore con obiettivo, barre fluttuanti degli orari, regolarità 0–100, debito di sonno).
+- **Blocco 10 — Obiettivi: struttura, orizzonti, gerarchia** (layout lista + dettaglio dello Screen 4).
+
+## 7. Come avviare e testare
+
+```bash
+npm install          # dipendenze
+npm run dev          # http://localhost:5173  (pagina componenti: /dev/ui)
+npm run build        # tsc -b + build di produzione (deve passare senza errori)
+npm test             # Vitest (21 test)
+npm run lint         # ESLint (deve risultare pulito)
+```
+
+**Verifica nel browser (ambiente cloud):** Chromium e Playwright sono preinstallati (`require('playwright')`). Si avvia `npx vite --port 5173` in background e si usano piccoli script Playwright nella scratchpad (viewport 1280×800 per PC, 390×844 per telefono). Per dati di prova si scrive direttamente in IndexedDB `urlife` con `page.evaluate`. Il database si chiama `urlife`; per ripartire da zero si cancella da DevTools → Application → IndexedDB (al prossimo avvio rifà il seed).
+
+**Alla fine di ogni blocco:** `npm run build` + `npm test` + `npm run lint` puliti → verifica nel browser → spuntare il blocco in `PIANO.md` → commit `Blocco XX — titolo` → `git push`.
