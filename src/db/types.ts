@@ -87,6 +87,8 @@ export interface TodoRecurrence extends BaseRecord {
   active: boolean
   startDay: DayKey
   order: number
+  /** Giorni in cui l'istanza è stata eliminata a mano (non va rigenerata). */
+  skipDays: DayKey[]
 }
 
 // ---------- Money ----------

@@ -11,7 +11,7 @@
 - [x] Blocco 03 — Modello dati Dexie e livello repository
 - [x] Blocco 04 — Personale: dipendenze (inserimento)
 - [x] Blocco 05 — Personale: statistiche dipendenze
-- [ ] Blocco 06 — Personale: to-do giornaliero
+- [x] Blocco 06 — Personale: to-do giornaliero
 - [ ] Blocco 07 — Money: movimenti
 - [ ] Blocco 08 — Money: panoramica mensile e box settimanale
 - [ ] Blocco 09 — Sonno

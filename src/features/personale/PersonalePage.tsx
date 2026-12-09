@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { SegmentedControl } from '@/components/ui'
 import { PageHeader } from '@/app/PageHeader'
-import { SectionPlaceholder } from '@/app/SectionPlaceholder'
+import { TodoTab } from './todo/TodoTab'
 import { DipendenzeTab } from './dipendenze/DipendenzeTab'
 
 type Tab = 'dipendenze' | 'todo'
@@ -23,7 +23,7 @@ export default function PersonalePage() {
           { value: 'todo', label: 'To-do' },
         ]}
       />
-      {tab === 'dipendenze' ? <DipendenzeTab /> : <SectionPlaceholder title="" />}
+      {tab === 'dipendenze' ? <DipendenzeTab /> : <TodoTab />}
     </>
   )
 }
