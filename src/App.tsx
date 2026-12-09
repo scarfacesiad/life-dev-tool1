@@ -8,10 +8,12 @@ import { SectionPlaceholder } from '@/app/SectionPlaceholder'
 import { SECTIONS } from '@/app/sections'
 import { SettingsSync } from '@/app/SettingsSync'
 import PersonalePage from '@/features/personale/PersonalePage'
+import MoneyPage from '@/features/money/MoneyPage'
 import type { SectionId } from '@/app/sections'
 
 const PAGES: Partial<Record<SectionId, React.ReactNode>> = {
   personale: <PersonalePage />,
+  money: <MoneyPage />,
 }
 
 export default function App() {
