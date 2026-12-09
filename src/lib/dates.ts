@@ -109,3 +109,15 @@ export function formatMinutes(min: number) {
   if (h === 0) return `${r}m`
   return r === 0 ? `${h}h` : `${h}h ${r}m`
 }
+
+/**
+ * Istante reale per un orario "HH:mm" in un giorno logico:
+ * gli orari prima della fine giornata (es. 01:30) cadono nella data successiva.
+ */
+export function dayTimeToDate(day: DayKey, time: string): Date {
+  const [h, m] = time.split(':').map(Number)
+  const d = parseDay(day)
+  d.setHours(h, m, 0, 0)
+  if (h < dayEndHour) d.setDate(d.getDate() + 1)
+  return d
+}

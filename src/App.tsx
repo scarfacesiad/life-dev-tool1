@@ -7,6 +7,12 @@ import { QuickAddProvider } from '@/app/QuickAdd'
 import { SectionPlaceholder } from '@/app/SectionPlaceholder'
 import { SECTIONS } from '@/app/sections'
 import { SettingsSync } from '@/app/SettingsSync'
+import PersonalePage from '@/features/personale/PersonalePage'
+import type { SectionId } from '@/app/sections'
+
+const PAGES: Partial<Record<SectionId, React.ReactNode>> = {
+  personale: <PersonalePage />,
+}
 
 export default function App() {
   return (
@@ -22,7 +28,7 @@ export default function App() {
                   <Route
                     key={s.id}
                     path={s.path}
-                    element={<SectionPlaceholder title={s.label} />}
+                    element={PAGES[s.id] ?? <SectionPlaceholder title={s.label} />}
                   />
                 ))}
                 <Route path="*" element={<SectionPlaceholder title="Pagina non trovata" />} />

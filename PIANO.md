@@ -9,7 +9,7 @@
 - [x] Blocco 01 — Design tokens, temi base e componenti UI
 - [x] Blocco 02 — Layout e navigazione (PC + telefono)
 - [x] Blocco 03 — Modello dati Dexie e livello repository
-- [ ] Blocco 04 — Personale: dipendenze (inserimento)
+- [x] Blocco 04 — Personale: dipendenze (inserimento)
 - [ ] Blocco 05 — Personale: statistiche dipendenze
 - [ ] Blocco 06 — Personale: to-do giornaliero
 - [ ] Blocco 07 — Money: movimenti

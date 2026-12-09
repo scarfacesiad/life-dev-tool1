@@ -27,3 +27,10 @@ test('utilità varie', () => {
   expect(formatMinutes(85)).toBe('1h 25m')
   expect(formatMinutes(45)).toBe('45m')
 })
+
+test('dayTimeToDate rispetta la fine giornata', async () => {
+  const { dayTimeToDate } = await import('./dates')
+  expect(dayTimeToDate('2026-12-09', '01:30').getDate()).toBe(10)
+  expect(dayTimeToDate('2026-12-09', '22:00').getDate()).toBe(9)
+  expect(logicalDay(dayTimeToDate('2026-12-09', '01:30'))).toBe('2026-12-09')
+})
