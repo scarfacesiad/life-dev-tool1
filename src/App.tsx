@@ -6,6 +6,7 @@ import { AppShell } from '@/app/AppShell'
 import { QuickAddProvider } from '@/app/QuickAdd'
 import { SectionPlaceholder } from '@/app/SectionPlaceholder'
 import { SECTIONS } from '@/app/sections'
+import { SettingsSync } from '@/app/SettingsSync'
 
 export default function App() {
   return (
@@ -13,6 +14,7 @@ export default function App() {
       <ToastProvider>
         <BrowserRouter>
           <QuickAddProvider>
+            <SettingsSync />
             <Routes>
               <Route path="/dev/ui" element={<UiShowcase />} />
               <Route element={<AppShell />}>
