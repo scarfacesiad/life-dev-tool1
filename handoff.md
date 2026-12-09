@@ -50,7 +50,7 @@ src/
                       TransactionForm, CategoryPicker, Recurring (banner + gestione), api.ts, stats.ts (+ test)
   features/sonno/     SonnoPage (card scura stile Screen 3, grafici, regolarità, debito, lista notti),
                       NightForm (+ TargetsSheet), api.ts, stats.ts (+ test)
-  features/{home,fitness,sonno,obiettivi,checkin,calendario,impostazioni}/  vuote (.gitkeep)
+  features/{home,fitness,obiettivi,checkin,calendario,impostazioni}/  vuote (.gitkeep)
   dev/UiShowcase.tsx  pagina interna /dev/ui con tutti i componenti
 ```
 
