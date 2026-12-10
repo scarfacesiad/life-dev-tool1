@@ -1,8 +1,9 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Apple, Footprints, Scale } from 'lucide-react'
+import { Apple, Scale } from 'lucide-react'
 import { EmptyState, SegmentedControl } from '@/components/ui'
 import { PageHeader } from '@/app/PageHeader'
+import { CorsaTab } from './corsa/CorsaTab'
 import { SchedaTab } from './scheda/SchedaTab'
 import { WorkoutMode } from './scheda/WorkoutMode'
 
@@ -16,14 +17,9 @@ const TABS: Array<{ value: Tab; label: string }> = [
 ]
 
 const SOON: Record<
-  Exclude<Tab, 'scheda'>,
+  Exclude<Tab, 'scheda' | 'corsa'>,
   { icon: React.ReactNode; title: string; text: string }
 > = {
-  corsa: {
-    icon: <Footprints className="size-7" />,
-    title: 'Corsa in arrivo',
-    text: 'Corse con km, durata e passo, classifiche e grafici dei km.',
-  },
   alimentazione: {
     icon: <Apple className="size-7" />,
     title: 'Alimentazione in arrivo',
@@ -64,6 +60,8 @@ export default function FitnessPage() {
       />
       {tab === 'scheda' ? (
         <SchedaTab onOpenSession={openSession} />
+      ) : tab === 'corsa' ? (
+        <CorsaTab />
       ) : (
         <EmptyState icon={SOON[tab].icon} title={SOON[tab].title} description={SOON[tab].text} />
       )}
