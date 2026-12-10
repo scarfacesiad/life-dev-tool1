@@ -15,6 +15,7 @@ import ObiettiviPage from '@/features/obiettivi/ObiettiviPage'
 import CheckinPage from '@/features/checkin/CheckinPage'
 import { CheckinReminder } from '@/features/checkin/CheckinReminder'
 import HomePage from '@/features/home/HomePage'
+import CalendarioPage from '@/features/calendario/CalendarioPage'
 import type { SectionId } from '@/app/sections'
 
 const PAGES: Partial<Record<SectionId, React.ReactNode>> = {
@@ -24,6 +25,7 @@ const PAGES: Partial<Record<SectionId, React.ReactNode>> = {
   obiettivi: <ObiettiviPage />,
   checkin: <CheckinPage />,
   home: <HomePage />,
+  calendario: <CalendarioPage />,
 }
 
 export default function App() {

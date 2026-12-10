@@ -1,6 +1,6 @@
 # UrLife — Handoff
 
-> Ultimo aggiornamento: handoff dopo il **Blocco 13**, branch `claude/affectionate-ramanujan-y7uvdx`.
+> Ultimo aggiornamento: handoff dopo il **Blocco 14**, branch `claude/affectionate-ramanujan-y7uvdx`.
 > Chi riparte: leggi questo file, poi `PIANO.md`, `DECISIONI.md` e `PROMPT-APP.md`.
 
 ---
@@ -45,7 +45,7 @@ src/
                       ids.ts (newId, nowIso)
   lib/                dates.ts (giorno logico, formattazione IT), money.ts (centesimi, parse/format €),
                       numbers.ts (parseDecimal accetta "1.500" = 1500, + test), time.ts (normalizeTime "930"→"09:30"), status.ts (limitTone 80%),
-                      confetti.ts, useToday.ts, useNow.ts, swatches.ts, cn.ts
+                      confetti.ts, useToday.ts, useNow.ts, useMediaQuery.ts, swatches.ts, cn.ts
   features/personale/ PersonalePage (tab ?tab=todo), dipendenze/*, todo/*
   features/money/     MoneyPage (tab Panoramica / ?tab=movimenti, mese condiviso), OverviewTab (grafici),
                       WeeklyBox ("Dove sono andati i soldi", riusabile in Home), MovimentiTab (lista+filtri),
@@ -67,7 +67,12 @@ src/
                       heatmap Calendario), AnswersSheet, stats.ts (normalizzazione, periodi, medie,
                       heatmap, + test)
   features/home/      HomePage provvisoria (titolo + CheckinBanner + "in costruzione")
-  features/{fitness,calendario,impostazioni}/  vuote (.gitkeep)
+  features/calendario/ CalendarioPage (header Oggi ‹ › titolo + vista, sidebar PC ≥1024px con Crea,
+                      MiniMonth e "I miei calendari"; su telefono/tablet titolo → mini calendario,
+                      icona Calendari, "+"; vista e data nell'URL ?v=&d=), TimeGridView (Giorno/3 giorni/
+                      Settimana), MonthView, AgendaView (Programma, 30 gg), EventSheets (dettaglio + form),
+                      layout.ts (viste, impaginazione sovrapposti, + test), api.ts (+ test), events.ts, colors.ts
+  features/{fitness,impostazioni}/  vuote (.gitkeep)
   dev/UiShowcase.tsx  pagina interna /dev/ui con tutti i componenti
 ```
 
@@ -88,8 +93,9 @@ src/
 
 - [x] **12 Check-in: flusso, streak e promemoria**: pagina Check-in con card scura "Check-in di oggi" (da fare / a metà / fatto alle hh:mm, Modifica, Rivedi), card Serie (giorni di fila, record, ultimi 7 giorni con spunte), card "Il check-in di ieri non è stato fatto" fino alle 12:00, lista "Ultimi check-in" (30 gg) con foglio delle risposte; flusso una domanda per schermata (barra a segmenti, indietro, chiudi): scala 1–5 a emoji, 1–10 a pulsanti, Sì/In parte/No, Sì/No, testo; passaggio automatico dopo il tap (se la domanda non ha campi extra), "Salta" per le facoltative, campo extra facoltativo, riepilogo dipendenze del giorno sotto la domanda 4; riepilogo finale con streak e coriandoli; modal "Check-in di oggi/ieri non ancora fatto" una volta per apertura + banner in Home.
 - [x] **13 Check-in: grafici e heatmap**: card "Andamento" con linee 1–10 per le domande numeriche (giornata, energia, lavoro, limiti e future personalizzate), chip-legenda con la media che accendono/spengono le linee (salvato in `inChart`), viste Settimana/Mese/3 mesi con frecce, tooltip con le risposte originali, tap su un giorno → foglio risposte; card "Medie del periodo" (barre per domanda, check-in su giorni, giorno della settimana migliore/peggiore); card "Calendario" heatmap mensile colorata col punteggio della giornata (tap → risposte); "Ultimi check-in" mostra 7 voci + "Mostra tutti"
+- [x] **14 Calendario: griglia e viste**: viste Giorno, 3 giorni (default telefono), Settimana (default PC), Mese, Programma; header stile Google (Oggi, ‹ ›, "Dicembre 2026", selettore vista); sidebar PC con "Crea", mini calendario (oggi in blu, settimana evidenziata) e categorie con checkbox colorate (salvate in `visible`); griglia 00–24 da 48 px/ora, linea rossa dell'ora attuale con pallino, scroll automatico a un'ora e mezza prima di adesso (o alle 07:00); riga "tutto il giorno"; eventi sovrapposti affiancati (si allargano a destra se c'è spazio); eventi notturni divisi tra i due giorni; clic su uno spazio vuoto → nuovo evento in quello slot da 15 min (1 h); dettaglio evento (modifica, elimina con Annulla) e form (titolo, data con nome del giorno, orari 24h, "termina il giorno dopo", tutto il giorno con più giorni, categoria a chip, descrizione).
 
-**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente; sezioni **Personale**, **Money**, **Sonno**, **Obiettivi** (con obiettivi collegati a Money e Sonno) e **Check-in** complete. Home (solo banner check-in), Fitness, Calendario e Impostazioni mostrano ancora "Sezione in costruzione". **Test:** 60 verdi (16 file). Build e lint puliti. La card "Sigarette" in Personale ora mostra davvero i € del mese, perché esistono le spese.
+**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente; sezioni **Personale**, **Money**, **Sonno**, **Obiettivi** (con obiettivi collegati a Money e Sonno) e **Check-in** complete, **Calendario** senza trascinamenti e ricorrenze. Home (solo banner check-in), Fitness e Impostazioni mostrano ancora "Sezione in costruzione". **Test:** 73 verdi (18 file). Build e lint puliti. La card "Sigarette" in Personale ora mostra davvero i € del mese, perché esistono le spese.
 
 ## 3. Decisioni prese
 
@@ -111,6 +117,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 - **Obiettivi:** colori orizzonte = token `accent` (breve), `warning` (medio), `sonno` (lungo, blu/viola); area Lavoro usa il token `calendario`, Altro `text-muted`. Ordinamento: orizzonte, poi scadenza più vicina (senza scadenza in fondo), poi `order` (= timestamp di creazione); niente drag. Gerarchia: il padre deve avere un orizzonte **strettamente più lungo** (lungo → medio/breve, medio → breve), quindi niente cicli; il form scollega un padre diventato non valido e blocca il cambio di orizzonte se un figlio non sarebbe più "più corto". Progresso: un obiettivo con figli (non abbandonati) = media semplice dei figli, ricorsiva (i propri step allora non contano, è scritto nel dettaglio); figli completati = 100%; un obiettivo completato = 100%. Numerico: `(attuale − partenza) / (target − partenza)` limitato 0..1, funziona anche in discesa (peso). "In ritardo" = attivo con scadenza < oggi. Il completamento è sempre manuale (banner al 100%). Eliminare un obiettivo scollega i figli (Annulla li ricollega). Il dettaglio è nell'URL (`?id=`) così il tasto indietro del telefono lo chiude. - **Obiettivi collegati (Blocco 11):** il valore delle fonti **non si salva**: `useGoals()` legge goals + movimenti del mese + notti degli ultimi 30 gg e riempie `currentValue` (startValue 0) con `hydrateGoals` (linked.ts). Unità: € per Money (target in euro, non centesimi), ore per Sonno. Le fonti Money hanno `recurrence: 'monthly'` (impostato da `saveGoal`), area Money, orizzonte medio; un solo obiettivo attivo per fonte Money (`activeLinked`, il form blocca i duplicati). **Tetto:** `limitTone(value, cap, false)` → giallo ≥80%, rosso ≥100%; "superato" = strettamente oltre (`capExceeded`). Nel calcolo del progresso (padri) un tetto vale 100% se rispettato e 0% se superato; la barra/anello mostrano invece l'uso del tetto. I mensili non hanno il banner "completare?". **Storico:** `closeMonthlyPeriods(today)` (idempotente, da GoalsSync) scrive in `goalPeriods` i mesi dal mese di creazione al mese scorso con il target in vigore; la card Money dei mesi passati usa il target dello storico. **Toast:** `newlyExceededCaps` confronta con `settings.alerts.capOver` (id → mese), le chiamate sono in fila; se si torna sotto il tetto la voce si toglie e un nuovo superamento rinotifica. GoalsSync usa `useGoalsMaybe` per non lavorare sullo stato "in caricamento" (altrimenti azzererebbe le notifiche). Le fonti Fitness (`GoalLink` già tipizzato) vanno aggiunte a `LINKED_SOURCES`/`SOURCE_META`/`linkedValue`/`loadLinkedData` nei Blocchi 16–19.
 - **Check-in (Blocco 12):** un record per giorno logico in `db.checkins`; le risposte si salvano **automaticamente** (debounce 400 ms + alla chiusura), anche a metà; `completedAt` si imposta quando tutte le domande attive `required` hanno risposta (`isComplete`) e resta quello della prima volta; riprendendo un check-in a metà si riparte dalla prima domanda senza risposta. Valori: scale5 1–5, slider10 1–10, yesPartialNo 2/1/0 (Sì/In parte/No), yesno 1/0, text stringa; `extraText` per il campo aggiuntivo. **Ritardo:** il giorno D si può fare/modificare fino alle 12:00 del giorno D+1 (`canCheckin`, `lateDeadline`); i giorni più vecchi sono solo da rivedere. **Promemoria** (`reminderDay`): oggi se è passato `settings.checkin.time` e non è fatto, altrimenti ieri se è ancora entro le 12:00; il modal (`CheckinReminder`) si apre una volta per apertura dell'app (stato React, non persistito) e non sulle pagine /checkin e /dev; il banner (`CheckinBanner`) resta finché non è fatto. **Streak:** giorni consecutivi con check-in completato; se oggi non è ancora fatto si conta da ieri. Il flusso si apre con `/checkin?day=AAAA-MM-GG` (il tasto indietro lo chiude); un `day` non più modificabile mostra la panoramica.
 - **Check-in, grafici (Blocco 13):** punteggio 1–10 con `normalize`: scale5 `1 + (v−1)·9/4`, slider10 com'è, Sì/In parte/No → 10/5,5/1, Sì/No → 10/1. Nelle statistiche entrano solo i check-in **completati**. Colori delle linee: variabili `--ul-series-1..5` in `index.css` (chiaro/scuro, validate con lo script dataviz: in chiaro arancio e verde acqua hanno contrasto < 3:1 col bianco, compensato da legenda con nomi e tooltip), assegnate per **posizione** tra le domande numeriche (max 5), non per visibilità. Linee `linear` (la `monotone` scendeva sotto 1), `connectNulls`, puntini tranne in 3 mesi. Settimana = lun–dom; Mese = mese di calendario; 3 mesi = il mese dell'ancora + i 2 precedenti. Migliore/peggiore = media per giorno della settimana della domanda "giornata", servono ≥2 giorni della settimana diversi e medie diverse. Heatmap: `color-mix` del colore check-in col `surface-muted` (18% → 100%).
+- **Calendario (Blocco 14):** usa la **data di calendario reale** (`calendarToday`), non il giorno logico. Eventi salvati con `start`/`end` ISO UTC (`toISOString`, si confrontano come stringhe); "tutto il giorno" = mezzanotte locale del primo giorno → mezzanotte dopo l'ultimo. Nel form, se la fine ≤ inizio l'evento finisce il giorno dopo; cambiando l'inizio la fine si sposta mantenendo la durata. Query: `start < fine periodo` e `end > inizio` (le serie con `rrule` si caricano sempre ma `occurrencesInRange` per ora le **ignora**: espansione nel Blocco 15). Impaginazione (`layoutColumns`): gruppi di eventi che si sovrappongono, ogni evento nella prima colonna libera, larghezza 1/colonne, si allarga a destra se libero; durata visiva minima 15 min. In Mese e Programma gli eventi con orario compaiono solo nel giorno di inizio (`listedOn`), i "tutto il giorno" in tutti i giorni. Colori: categoria (hex di Google), senza categoria `#039BE5`, linea ora `#EA4335`, oggi = token `calendario`; testo nero/bianco con `textOn` (luminanza). Le categorie nascoste filtrano gli eventi (quelli senza categoria si vedono sempre). Sul telefono nell'header c'è un "+" per l'evento oltre al "+" globale.
 - **Grafici** (seguendo la skill dataviz): barre sottili con raggio 4 in alto, griglia orizzontale discreta, tooltip `TooltipBox`, linea del limite tratteggiata ed etichettata (le barre non vengono colorate per stato), `animationDuration` breve.
 - **Lint:** la regola react-refresh vuole che i file `.tsx` esportino solo componenti (le utilità vanno in `.ts`). La regola react-hooks del compilatore vieta `setState` dentro `useEffect` e l'accesso a oggetti che contengono ref durante il render (per `useSortable` destrutturare subito).
 
@@ -159,13 +166,13 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 
 ## 6. Prossimi passi
 
-**Prossimo: Blocco 14 — Calendario: griglia e viste** (vedi `PIANO.md`)
-- Clone di Google Calendar (decisioni 49–53): viste Giorno / Settimana (default su PC) / Mese / Agenda, su telefono 3 giorni di default; header con Oggi, ‹ ›, mese/anno, selettore vista; su PC mini-calendario e lista categorie con checkbox (`db.calendarCategories`, 5 di default nel seed).
-- Griglia 00:00–24:00 a slot di 15 minuti, linea rossa dell'ora attuale, scroll automatico all'ora attuale, eventi sovrapposti affiancati.
-- Leggere il modello `CalendarEvent` in `db/types.ts` (compatibile iCal, RRULE): in questo blocco solo visualizzazione + creazione/modifica base; trascinamenti e ricorrenze nel Blocco 15.
+**Prossimo: Blocco 15 — Calendario: interazioni, ricorrenze e integrazione to-do** (vedi `PIANO.md`)
+- Click & drag sulla griglia per creare (snap 15 min, `snapMinutes`), click singolo → popover rapido (titolo, orario, categoria) al posto del form intero di adesso (`onSlot` in `TimeGridView`); drag per spostare (anche tra giorni) e ridimensionare dal bordo inferiore; long-press su touch. Le colonne hanno `data-day`.
+- Ricorrenze RRULE (giornaliera, settimanale, giorni specifici, mensile) con `exdates` ed eccezioni (`seriesId` + `originalStart`): espandere in `occurrencesInRange` (oggi ignora gli eventi con `rrule`; `Occurrence.key` deve diventare id+inizio); campo "Ripeti" nel form; modifica/eliminazione "solo questo / questo e successivi / tutti". Valutare la libreria `rrule` o un'espansione propria (solo i 4 casi).
+- To-do → blocco nel calendario: pulsante "Pianifica" nella to-do (campo `Todo.eventId` già presente, `CalendarEvent.todoId`) + trascinamento su PC.
+- Finito quando: creo un evento trascinando, lo sposto e ridimensiono; una ricorrente settimanale appare ogni settimana; una to-do diventa un blocco.
 
 **Poi:**
-- **Blocco 15 — Calendario: interazioni, ricorrenze e integrazione to-do**.
 - **Blocco 16 — Fitness: scheda e modalità allenamento**.
 
 ## 7. Come avviare e testare
@@ -174,7 +181,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 npm install          # dipendenze
 npm run dev          # http://localhost:5173  (pagina componenti: /dev/ui)
 npm run build        # tsc -b + build di produzione (deve passare senza errori)
-npm test             # Vitest (60 test)
+npm test             # Vitest (73 test)
 npm run lint         # ESLint (deve risultare pulito)
 ```
 

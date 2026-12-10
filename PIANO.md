@@ -1,7 +1,7 @@
 # UrLife — Piano a blocchi
 
 > Riferimenti: `PROMPT-APP.md` (prompt + regole di lavoro), `DECISIONI.md` (risposte alle domande), `handoff.md` (stato e prossimi passi).
-> **Stato:** blocchi 00–13 completati; prossimo: Blocco 14.
+> **Stato:** blocchi 00–14 completati; prossimo: Blocco 15.
 > Ogni blocco: compila (`npm run build` senza errori), test passano (`npm test`), verificato nel browser, commit "Blocco XX — titolo", push.
 
 ## Checklist
@@ -20,7 +20,7 @@
 - [x] Blocco 11 — Obiettivi: progresso automatico e obiettivi Money
 - [x] Blocco 12 — Check-in: flusso domande, streak e promemoria in app
 - [x] Blocco 13 — Check-in: grafici e heatmap
-- [ ] Blocco 14 — Calendario: griglia e viste
+- [x] Blocco 14 — Calendario: griglia e viste
 - [ ] Blocco 15 — Calendario: interazioni, ricorrenze e integrazione to-do
 - [ ] Blocco 16 — Fitness: scheda e modalità allenamento
 - [ ] Blocco 17 — Fitness: corsa
