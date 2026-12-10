@@ -2,21 +2,12 @@ import { Archive, History, Minus, Pencil, Play, Square, Trash2 } from 'lucide-re
 import { Button, Card, IconButton, Menu, ProgressBar } from '@/components/ui'
 import type { Addiction } from '@/db/types'
 import { cn } from '@/lib/cn'
-import { limitTone, type Tone } from '@/lib/status'
+import { limitTone } from '@/lib/status'
 import { useNow } from '@/lib/useNow'
-import type { Token } from '@/theme/tokens'
 import { addEvent, formatAmount, removeLastEvent, startTimer, stopTimer } from './api'
+import { cardToneStyle, formatElapsed, LIMIT_TONE_TOKEN } from './format'
 
-const toneToken: Record<Tone, Token> = { ok: 'success', warn: 'warning', over: 'danger' }
-
-function cardToneStyle(tone: Tone): React.CSSProperties | undefined {
-  if (tone === 'ok') return undefined
-  const v = tone === 'warn' ? 'var(--ul-warning)' : 'var(--ul-danger)'
-  return {
-    background: `color-mix(in srgb, ${v} 16%, var(--ul-surface))`,
-    boxShadow: `inset 0 0 0 2px color-mix(in srgb, ${v} 55%, transparent)`,
-  }
-}
+const toneToken = LIMIT_TONE_TOKEN
 
 export interface AddictionCardActions {
   onEdit: () => void
@@ -49,7 +40,10 @@ export function AddictionCard({
   const shownTotal = total + (running ? Math.floor(elapsedMin) : 0)
 
   return (
-    <Card className={cn('flex flex-col transition-colors', compact && 'p-4')} style={cardToneStyle(tone)}>
+    <Card
+      className={cn('flex flex-col transition-colors', compact && 'p-4')}
+      style={cardToneStyle(tone)}
+    >
       <div className="flex items-center gap-3">
         <span
           className="flex size-11 shrink-0 items-center justify-center rounded-full text-xl"
@@ -69,10 +63,23 @@ export function AddictionCard({
         {actions && (
           <Menu
             items={[
-              { label: 'Storico e modifica orari', icon: <History className="size-4" />, onSelect: actions.onHistory },
+              {
+                label: 'Storico e modifica orari',
+                icon: <History className="size-4" />,
+                onSelect: actions.onHistory,
+              },
               { label: 'Modifica', icon: <Pencil className="size-4" />, onSelect: actions.onEdit },
-              { label: 'Archivia', icon: <Archive className="size-4" />, onSelect: actions.onArchive },
-              { label: 'Elimina', icon: <Trash2 className="size-4" />, onSelect: actions.onDelete, danger: true },
+              {
+                label: 'Archivia',
+                icon: <Archive className="size-4" />,
+                onSelect: actions.onArchive,
+              },
+              {
+                label: 'Elimina',
+                icon: <Trash2 className="size-4" />,
+                onSelect: actions.onDelete,
+                danger: true,
+              },
             ]}
           />
         )}
@@ -80,7 +87,12 @@ export function AddictionCard({
 
       <div className={cn('flex items-end justify-between gap-2', compact ? 'mt-3' : 'mt-5')}>
         <div>
-          <span className={cn('font-bold tracking-tight tabular-nums', compact ? 'text-3xl' : 'text-4xl')}>
+          <span
+            className={cn(
+              'font-bold tracking-tight tabular-nums',
+              compact ? 'text-3xl' : 'text-4xl',
+            )}
+          >
             {formatAmount(addiction, shownTotal)}
           </span>
           {addiction.dailyLimit != null && (
@@ -92,8 +104,13 @@ export function AddictionCard({
         </div>
         {tone !== 'ok' && (
           <span
-            className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', tone === 'warn' ? 'text-warning' : 'text-danger')}
-            style={{ background: `color-mix(in srgb, var(--ul-${toneToken[tone]}) 16%, transparent)` }}
+            className={cn(
+              'rounded-full px-2.5 py-1 text-xs font-semibold',
+              tone === 'warn' ? 'text-warning' : 'text-danger',
+            )}
+            style={{
+              background: `color-mix(in srgb, var(--ul-${toneToken[tone]}) 16%, transparent)`,
+            }}
           >
             {tone === 'warn' ? 'Vicino al limite' : 'Limite superato'}
           </span>
@@ -139,14 +156,30 @@ export function AddictionCard({
               className="flex-1"
               size={compact ? 'md' : 'lg'}
               variant={running ? 'strong' : 'primary'}
-              aria-label={running ? `${addiction.name}: ferma timer` : `${addiction.name}: avvia timer`}
-              icon={running ? <Square className="size-4 fill-current" /> : <Play className="size-4 fill-current" />}
+              aria-label={
+                running ? `${addiction.name}: ferma timer` : `${addiction.name}: avvia timer`
+              }
+              icon={
+                running ? (
+                  <Square className="size-4 fill-current" />
+                ) : (
+                  <Play className="size-4 fill-current" />
+                )
+              }
               onClick={() => (running ? stopTimer(addiction) : startTimer(addiction))}
             >
-              {running ? <span className="tabular-nums">{formatElapsed(elapsedMin)}</span> : 'Avvia'}
+              {running ? (
+                <span className="tabular-nums">{formatElapsed(elapsedMin)}</span>
+              ) : (
+                'Avvia'
+              )}
             </Button>
             {actions && (
-              <Button variant="secondary" size={compact ? 'md' : 'lg'} onClick={actions.onAddMinutes}>
+              <Button
+                variant="secondary"
+                size={compact ? 'md' : 'lg'}
+                onClick={actions.onAddMinutes}
+              >
                 +min
               </Button>
             )}
@@ -156,14 +189,4 @@ export function AddictionCard({
       {footer}
     </Card>
   )
-}
-
-function formatElapsed(min: number) {
-  const totalSec = Math.floor(min * 60)
-  const h = Math.floor(totalSec / 3600)
-  const m = Math.floor((totalSec % 3600) / 60)
-  const s = totalSec % 60
-  const mm = String(m).padStart(2, '0')
-  const ss = String(s).padStart(2, '0')
-  return h ? `${h}:${mm}:${ss}` : `${m}:${ss}`
 }

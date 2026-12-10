@@ -179,7 +179,7 @@ export function AppShell() {
       <div className="md:pl-68">
         {/* "+" su PC: in alto a destra */}
         <div className="pointer-events-none sticky top-0 z-20 hidden justify-end px-8 pt-6 md:flex">
-          <Button className="pointer-events-auto" icon={<Plus className="size-5" />} onClick={quickAdd.open}>
+          <Button className="pointer-events-auto" icon={<Plus className="size-5" />} onClick={() => quickAdd.open()}>
             Aggiungi
           </Button>
         </div>
@@ -194,7 +194,7 @@ export function AppShell() {
         variant="primary"
         size="lg"
         className="fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.5rem)] z-30 md:hidden"
-        onClick={quickAdd.open}
+        onClick={() => quickAdd.open()}
       >
         <Plus className="size-7" />
       </IconButton>

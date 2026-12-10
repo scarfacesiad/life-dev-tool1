@@ -1,53 +1,49 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { Cigarette, ListTodo, Moon, Scale, TrendingUp, Utensils, Wallet } from 'lucide-react'
-import { Sheet, useToast } from '@/components/ui'
+import { Sheet } from '@/components/ui'
+import { QuickForm, type QuickAddKind } from '@/features/home/QuickForms'
+import { QUICK_ITEMS } from './quickItems'
 
-export type QuickAddKind = 'spesa' | 'entrata' | 'dipendenza' | 'todo' | 'sonno' | 'pasto' | 'peso'
-
-const ITEMS: Array<{ kind: QuickAddKind; label: string; icon: React.ReactNode }> = [
-  { kind: 'spesa', label: 'Spesa', icon: <Wallet className="size-6" /> },
-  { kind: 'entrata', label: 'Entrata', icon: <TrendingUp className="size-6" /> },
-  { kind: 'dipendenza', label: 'Dipendenza', icon: <Cigarette className="size-6" /> },
-  { kind: 'todo', label: 'To-do', icon: <ListTodo className="size-6" /> },
-  { kind: 'sonno', label: 'Sonno', icon: <Moon className="size-6" /> },
-  { kind: 'pasto', label: 'Pasto', icon: <Utensils className="size-6" /> },
-  { kind: 'peso', label: 'Peso', icon: <Scale className="size-6" /> },
-]
+export type { QuickAddKind }
 
 interface QuickAddApi {
-  open: () => void
+  /** Senza argomento apre il foglio "+"; con una voce apre direttamente il suo form. */
+  open: (kind?: QuickAddKind) => void
 }
 
 const QuickAddContext = createContext<QuickAddApi | null>(null)
 
-/** Foglio "+" per l'inserimento rapido. I form arrivano nelle sezioni (Blocco 20). */
+/** Foglio "+" per l'inserimento rapido: un tap sulla voce apre il form (max 2 tap). */
 export function QuickAddProvider({ children }: { children: React.ReactNode }) {
-  const [isOpen, setOpen] = useState(false)
-  const toast = useToast()
-  const open = useCallback(() => setOpen(true), [])
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [kind, setKind] = useState<QuickAddKind | null>(null)
+  const open = useCallback((k?: QuickAddKind) => {
+    if (k) setKind(k)
+    else setMenuOpen(true)
+  }, [])
   const api = useMemo(() => ({ open }), [open])
 
   return (
     <QuickAddContext.Provider value={api}>
       {children}
-      <Sheet open={isOpen} onClose={() => setOpen(false)} title="Aggiungi" size="sm">
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Aggiungi" size="sm">
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-          {ITEMS.map((it) => (
+          {QUICK_ITEMS.map((it) => (
             <button
               key={it.kind}
               type="button"
               className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-3xl bg-surface p-3 text-sm font-medium shadow-soft transition active:scale-95"
               onClick={() => {
-                setOpen(false)
-                toast.show(`Inserimento rapido "${it.label}" in arrivo`, { kind: 'info' })
+                setMenuOpen(false)
+                setKind(it.kind)
               }}
             >
-              <span className="text-accent">{it.icon}</span>
+              <it.icon className="size-6 text-accent" aria-hidden />
               {it.label}
             </button>
           ))}
         </div>
       </Sheet>
+      {kind && <QuickForm kind={kind} onClose={() => setKind(null)} />}
     </QuickAddContext.Provider>
   )
 }

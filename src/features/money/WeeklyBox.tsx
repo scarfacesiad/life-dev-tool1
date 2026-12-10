@@ -22,9 +22,12 @@ import { weeklyInsights } from './stats'
 export function WeeklyBox({
   className,
   navigable = true,
+  stacked = false,
 }: {
   className?: string
   navigable?: boolean
+  /** Voci una sotto l'altra anche su PC (colonna stretta della Home). */
+  stacked?: boolean
 }) {
   const today = useToday()
   const currentWeek = weekStartKey(today)
@@ -87,7 +90,7 @@ export function WeeklyBox({
           {isCurrent && 'Quando ne registri, qui vedi dove finiscono i soldi.'}
         </p>
       ) : (
-        <ul className="grid gap-2 md:grid-cols-3">
+        <ul className={cn('grid gap-2', !stacked && 'md:grid-cols-3')}>
           {w.biggest && (
             <Insight icon={<Crown className="size-4" />}>
               La spesa più grande {label}: <b>{w.biggest.description || biggestCat?.name}</b> –{' '}
