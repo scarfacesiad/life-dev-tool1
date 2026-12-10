@@ -12,6 +12,9 @@ import PersonalePage from '@/features/personale/PersonalePage'
 import MoneyPage from '@/features/money/MoneyPage'
 import SonnoPage from '@/features/sonno/SonnoPage'
 import ObiettiviPage from '@/features/obiettivi/ObiettiviPage'
+import CheckinPage from '@/features/checkin/CheckinPage'
+import { CheckinReminder } from '@/features/checkin/CheckinReminder'
+import HomePage from '@/features/home/HomePage'
 import type { SectionId } from '@/app/sections'
 
 const PAGES: Partial<Record<SectionId, React.ReactNode>> = {
@@ -19,6 +22,8 @@ const PAGES: Partial<Record<SectionId, React.ReactNode>> = {
   money: <MoneyPage />,
   sonno: <SonnoPage />,
   obiettivi: <ObiettiviPage />,
+  checkin: <CheckinPage />,
+  home: <HomePage />,
 }
 
 export default function App() {
@@ -29,6 +34,7 @@ export default function App() {
           <QuickAddProvider>
             <SettingsSync />
             <GoalsSync />
+            <CheckinReminder />
             <Routes>
               <Route path="/dev/ui" element={<UiShowcase />} />
               <Route element={<AppShell />}>
