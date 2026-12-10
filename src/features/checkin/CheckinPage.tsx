@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Check, Clock, Flame, Pencil, Trophy } from 'lucide-react'
-import { Button, Card, CardHeader, EmptyState, Sheet } from '@/components/ui'
+import { Button, Card, CardHeader, EmptyState } from '@/components/ui'
 import { PageHeader } from '@/app/PageHeader'
 import type { Checkin, DayKey } from '@/db/types'
 import { cn } from '@/lib/cn'
@@ -17,6 +17,8 @@ import { useNow } from '@/lib/useNow'
 import { useToday } from '@/lib/useToday'
 import { useSetting } from '@/db/settings'
 import { useCheckin, useCheckinQuestions, useCheckins, useDoneDays } from './api'
+import { AnswersSheet } from './AnswersSheet'
+import { CheckinHeatmap, CheckinTrend } from './CheckinCharts'
 import { CheckinFlow } from './CheckinFlow'
 import {
   bestCheckinStreak,
@@ -75,6 +77,7 @@ function Overview({
   const todayCheckin = useCheckin(today)
   const recent = useCheckins(addDaysKey(today, -29), today)
   const [viewing, setViewing] = useState<Checkin | null>(null)
+  const [showAll, setShowAll] = useState(false)
 
   const streak = checkinStreak(doneDays, today)
   const best = bestCheckinStreak(doneDays)
@@ -208,47 +211,64 @@ function Overview({
         </Card>
       </div>
 
-      <Card className="mt-4 md:mt-6">
-        <CardHeader title="Ultimi check-in" subtitle="Ultimi 30 giorni" />
-        {list.length === 0 ? (
-          <EmptyState
-            icon={<span className="text-3xl">🌙</span>}
-            title="Ancora nessun check-in"
-            description="Il primo check-in fa partire la serie."
-          />
-        ) : (
-          <ul className="-mx-2 divide-y divide-border">
-            {list.map((c) => {
-              const g = giornata ? c.answers[giornata.id]?.value : null
-              return (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => setViewing(c)}
-                    className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left hover:bg-surface-muted"
-                  >
-                    <span className="text-2xl">
-                      {typeof g === 'number' ? SCALE5_EMOJI[g - 1] : '🌙'}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium first-letter:uppercase">
-                        {relativeDayLabel(c.day, today)}
+      <div className="mt-4 md:mt-6">
+        <CheckinTrend today={today} questions={questions} onOpen={setViewing} />
+      </div>
+
+      <div className="mt-4 grid items-start gap-4 md:mt-6 lg:grid-cols-2 lg:gap-6">
+        <CheckinHeatmap today={today} questions={questions} onOpen={setViewing} />
+        <Card>
+          <CardHeader title="Ultimi check-in" subtitle="Ultimi 30 giorni" />
+          {list.length === 0 ? (
+            <EmptyState
+              icon={<span className="text-3xl">🌙</span>}
+              title="Ancora nessun check-in"
+              description="Il primo check-in fa partire la serie."
+            />
+          ) : (
+            <ul className="-mx-2 divide-y divide-border">
+              {(showAll ? list : list.slice(0, 7)).map((c) => {
+                const g = giornata ? c.answers[giornata.id]?.value : null
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => setViewing(c)}
+                      className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left hover:bg-surface-muted"
+                    >
+                      <span className="text-2xl">
+                        {typeof g === 'number' ? SCALE5_EMOJI[g - 1] : '🌙'}
                       </span>
-                      <span className="block truncate text-sm text-muted">
-                        {questions
-                          .filter((q) => q.type !== 'text' && c.answers[q.id])
-                          .slice(0, 3)
-                          .map((q) => formatAnswer(q.type, c.answers[q.id]))
-                          .join(' · ')}
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium first-letter:uppercase">
+                          {relativeDayLabel(c.day, today)}
+                        </span>
+                        <span className="block truncate text-sm text-muted">
+                          {questions
+                            .filter((q) => q.type !== 'text' && c.answers[q.id])
+                            .slice(0, 3)
+                            .map((q) => formatAnswer(q.type, c.answers[q.id]))
+                            .join(' · ')}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Card>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {list.length > 7 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-2"
+              onClick={() => setShowAll((v) => !v)}
+            >
+              {showAll ? 'Mostra meno' : `Mostra tutti (${list.length})`}
+            </Button>
+          )}
+        </Card>
+      </div>
 
       <AnswersSheet
         checkin={viewing}
@@ -261,57 +281,5 @@ function Overview({
         }}
       />
     </>
-  )
-}
-
-function AnswersSheet({
-  checkin,
-  today,
-  now,
-  onClose,
-  onEdit,
-}: {
-  checkin: Checkin | null
-  today: DayKey
-  now: number
-  onClose: () => void
-  onEdit: (d: DayKey) => void
-}) {
-  const questions = useCheckinQuestions()
-  if (!checkin) return null
-  const editable = canCheckin(checkin.day, today, new Date(now))
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={<span className="first-letter:uppercase">{relativeDayLabel(checkin.day, today)}</span>}
-      footer={
-        editable ? (
-          <Button block icon={<Pencil className="size-4" />} onClick={() => onEdit(checkin.day)}>
-            Modifica
-          </Button>
-        ) : undefined
-      }
-    >
-      <ul className="divide-y divide-border">
-        {questions.map((q) => (
-          <li key={q.id} className="py-3">
-            <div className="text-sm text-muted">{q.text}</div>
-            <div className="mt-0.5 font-semibold break-words">
-              {formatAnswer(q.type, checkin.answers[q.id])}
-            </div>
-            {checkin.answers[q.id]?.extraText && (
-              <div className="mt-0.5 text-sm break-words">
-                <span className="text-muted">{q.extraTextLabel}: </span>
-                {checkin.answers[q.id]?.extraText}
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      {checkin.completedAt && (
-        <p className="mt-2 text-xs text-muted">Completato alle {formatTime(checkin.completedAt)}</p>
-      )}
-    </Sheet>
   )
 }
