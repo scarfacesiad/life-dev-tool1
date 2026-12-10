@@ -17,8 +17,9 @@ import { formatNumber, parseDecimal } from '@/lib/numbers'
 import { cn } from '@/lib/cn'
 import { useToday } from '@/lib/useToday'
 import { tokenVar } from '@/theme/tokens'
-import { newStep, saveGoal } from './api'
+import { activeLinked, newStep, saveGoal } from './api'
 import { AREA_META, AREAS, canBeParent, HORIZON_META, HORIZONS } from './stats'
+import { isKnownSource, LINKED_SOURCES, linkFor, SOURCE_META, type LinkedSource } from './linked'
 
 export interface GoalFormState {
   goal?: Goal
@@ -107,8 +108,11 @@ function Body({
   const [horizon, setHorizon] = useState<GoalHorizon>(goal?.horizon ?? state.horizon ?? 'short')
   const [dueDate, setDueDate] = useState<DayKey | null>(goal?.dueDate ?? null)
   const [area, setArea] = useState<GoalArea>(goal?.area ?? parentPreset?.area ?? 'personale')
-  const [type, setType] = useState<GoalProgressType>(
-    goal?.progressType === 'numeric' ? 'numeric' : 'checklist',
+  const [type, setType] = useState<GoalProgressType>(goal?.progressType ?? 'checklist')
+  const initialSource = goal?.link && isKnownSource(goal.link.source) ? goal.link.source : null
+  const [source, setSource] = useState<LinkedSource>(initialSource ?? 'money.income.month')
+  const [sleepDays, setSleepDays] = useState(
+    goal?.link?.source === 'sleep.avgHours' ? goal.link.days : 7,
   )
   const [steps, setSteps] = useState<GoalStep[]>(goal?.steps ?? [])
   const [newStepText, setNewStepText] = useState('')
@@ -158,6 +162,16 @@ function Body({
       const c = parseDecimal(current) ?? s
       numeric = { startValue: s, currentValue: c, targetValue: t }
     }
+    if (type === 'linked') {
+      const t = parseDecimal(target)
+      if (t == null || t <= 0) return setError('Inserisci il valore target.')
+      const dup = SOURCE_META[source].monthly ? activeLinked(goals, source) : undefined
+      if (dup && dup.id !== goal?.id)
+        return setError(
+          `Esiste già un obiettivo attivo "${SOURCE_META[source].label}" ("${dup.title}"): modifica quello.`,
+        )
+      numeric = { startValue: null, currentValue: null, targetValue: t }
+    }
     const pending = newStepText.trim() ? [...steps, newStep(newStepText.trim())] : steps
     const saved = await saveGoal(
       {
@@ -169,8 +183,9 @@ function Body({
         progressType: type,
         steps: pending,
         ...numeric,
-        unit: type === 'numeric' ? unit : '',
+        unit: type === 'numeric' ? unit : type === 'linked' ? SOURCE_META[source].unit : '',
         parentId: validParent,
+        link: type === 'linked' ? linkFor(source, sleepDays) : null,
       },
       goal,
     )
@@ -287,15 +302,79 @@ function Body({
           ariaLabel="Tipo di progresso"
           className="w-full"
           value={type}
-          onChange={setType}
+          onChange={(t) => {
+            setType(t)
+            setError(null)
+          }}
           options={[
-            { value: 'checklist', label: 'Checklist di step' },
-            { value: 'numeric', label: 'Valore numerico' },
+            { value: 'checklist', label: 'Checklist' },
+            { value: 'numeric', label: 'Numerico' },
+            { value: 'linked', label: 'Collegato' },
           ]}
         />
       </div>
 
-      {type === 'checklist' ? (
+      {type === 'linked' ? (
+        <div className="grid gap-3">
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium text-muted">Dati letti da</legend>
+            <div className="flex flex-wrap gap-2">
+              {LINKED_SOURCES.map((src) => (
+                <button
+                  key={src}
+                  type="button"
+                  aria-pressed={source === src}
+                  onClick={() => {
+                    setSource(src)
+                    setError(null)
+                    setArea(SOURCE_META[src].area)
+                    const auto = LINKED_SOURCES.map((x) => SOURCE_META[x].defaultTitle)
+                    if (!title.trim() || auto.includes(title.trim()))
+                      setTitle(SOURCE_META[src].defaultTitle)
+                  }}
+                  className={cn(
+                    'min-h-10 rounded-full border px-4 text-sm font-medium transition',
+                    source === src
+                      ? 'border-surface-strong bg-surface-strong text-on-strong'
+                      : 'border-border',
+                  )}
+                >
+                  {SOURCE_META[src].label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {source === 'sleep.avgHours' && (
+            <SegmentedControl<string>
+              ariaLabel="Periodo della media"
+              className="w-full sm:w-auto"
+              value={String(sleepDays)}
+              onChange={(v) => setSleepDays(Number(v))}
+              options={[
+                { value: '7', label: 'Ultimi 7 giorni' },
+                { value: '30', label: 'Ultimi 30 giorni' },
+              ]}
+            />
+          )}
+          <TextField
+            label={SOURCE_META[source].targetLabel}
+            inputMode="decimal"
+            value={target}
+            placeholder={source === 'sleep.avgHours' ? '7,5' : '1.500'}
+            onChange={(e) => {
+              setTarget(e.target.value)
+              setError(null)
+            }}
+          />
+          <p className="text-xs text-muted">
+            {SOURCE_META[source].monthly
+              ? source === 'money.expense.cap.month'
+                ? 'Si rinnova ogni mese. La barra diventa gialla all’80% e rossa al 100%; al superamento ricevi un avviso. Lo vedi anche in Money.'
+                : 'Si rinnova ogni mese, con lo storico dei mesi raggiunti o mancati. Lo vedi anche in Money.'
+              : 'Il progresso si aggiorna da solo con i dati della sezione.'}
+          </p>
+        </div>
+      ) : type === 'checklist' ? (
         <div className="grid gap-2">
           {steps.map((s, i) => (
             <div key={s.id} className="flex items-center gap-2">

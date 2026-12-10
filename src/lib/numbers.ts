@@ -8,10 +8,15 @@ const nf = (digits: number) =>
 /** Numero in formato italiano (virgola decimale). */
 export const formatNumber = (n: number, digits = 1) => nf(digits).format(n)
 
-/** "5,3" / "5.3" → 5.3; null se non valido. */
+/**
+ * "5,3" / "5.3" → 5.3; "1.500" / "1.500,5" → 1500 / 1500.5 (punto delle migliaia, come lo
+ * scrive `formatNumber`); null se non valido.
+ */
 export function parseDecimal(input: string): number | null {
-  const s = input.trim().replace(',', '.')
+  let s = input.trim().replace(/\s/g, '')
   if (!s) return null
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.')
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '')
   const n = Number(s)
   return Number.isFinite(n) ? n : null
 }

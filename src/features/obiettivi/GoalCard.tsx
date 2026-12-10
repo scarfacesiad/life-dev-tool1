@@ -15,6 +15,7 @@ import {
   type ChildrenMap,
 } from './stats'
 import { progressText } from './format'
+import { CAP_TONE_TOKEN, capExceeded, capTone, capUsage, isCap, isMonthlyMoney } from './linked'
 
 export function GoalCard({
   goal,
@@ -38,6 +39,7 @@ export function GoalCard({
   const parent = goal.parentId ? byId.get(goal.parentId) : undefined
   const kids = countedChildren(goal.id, children).length
   const meta = HORIZON_META[goal.horizon]
+  const cap = isCap(goal) && goal.status === 'active'
 
   return (
     <button
@@ -51,6 +53,8 @@ export function GoalCard({
     >
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
         <Badge token={AREA_META[goal.area].token}>{AREA_META[goal.area].label}</Badge>
+        {isMonthlyMoney(goal) && goal.status === 'active' && <Badge>Mensile</Badge>}
+        {cap && capExceeded(goal) && <Badge token="danger">Tetto superato</Badge>}
         {overdue && <Badge token="danger">In ritardo</Badge>}
         {goal.status === 'abandoned' && <Badge>Abbandonato</Badge>}
         {goal.status === 'active' && left != null && !overdue && (
@@ -74,11 +78,11 @@ export function GoalCard({
       )}
       <div className="mt-3 flex items-center gap-3">
         <ProgressBar
-          value={p}
-          color={meta.token}
+          value={cap ? capUsage(goal) : p}
+          color={cap ? CAP_TONE_TOKEN[capTone(goal)] : meta.token}
           height="sm"
           className="flex-1"
-          label="Progresso"
+          label={cap ? 'Tetto usato' : 'Progresso'}
         />
         <span className="shrink-0 text-sm font-semibold tabular-nums">
           {count ? `${count.done}/${count.total}` : progressText(goal, p)}

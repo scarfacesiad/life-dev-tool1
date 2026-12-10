@@ -7,17 +7,38 @@ import { tokenVar } from '@/theme/tokens'
 import { SECTIONS, SIDEBAR_ORDER, sectionById, type Section } from './sections'
 import { ThemeToggle } from './ThemeToggle'
 import { useQuickAdd } from './QuickAdd'
+import { useExceededCaps } from '@/features/obiettivi/api'
+import type { SectionId } from './sections'
+
+/** Sezioni con un avviso (pallino rosso): il tetto di spesa superato vale per Money e Obiettivi. */
+function useSectionAlerts(): Set<SectionId> {
+  const over = useExceededCaps().length > 0
+  return new Set<SectionId>(over ? ['money', 'obiettivi'] : [])
+}
+
+function AlertDot({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        'absolute size-2.5 rounded-full bg-danger ring-2 ring-surface-strong',
+        className,
+      )}
+      aria-hidden
+    />
+  )
+}
 
 function isActive(section: Section, pathname: string) {
   return section.path === '/' ? pathname === '/' : pathname.startsWith(section.path)
 }
 
-function SidebarLink({ section }: { section: Section }) {
+function SidebarLink({ section, alert }: { section: Section; alert?: boolean }) {
   const Icon = section.icon
   return (
     <NavLink
       to={section.path}
       end={section.path === '/'}
+      aria-label={alert ? `${section.label} (avviso)` : undefined}
       className={({ isActive: active }) =>
         cn(
           'group flex min-h-12 items-center gap-3.5 rounded-full py-1.5 pr-4 pl-1.5 text-sm transition',
@@ -29,7 +50,7 @@ function SidebarLink({ section }: { section: Section }) {
         <>
           <span
             className={cn(
-              'flex size-10 items-center justify-center rounded-full transition',
+              'relative flex size-10 items-center justify-center rounded-full transition',
               active ? 'bg-white shadow-soft' : 'bg-white/90 group-hover:bg-white',
             )}
           >
@@ -38,6 +59,7 @@ function SidebarLink({ section }: { section: Section }) {
               style={{ color: active ? tokenVar(section.color ?? 'accent') : '#2C2C2C' }}
               aria-hidden
             />
+            {alert && <AlertDot className="-top-0.5 -right-0.5" />}
           </span>
           {section.label}
         </>
@@ -47,6 +69,7 @@ function SidebarLink({ section }: { section: Section }) {
 }
 
 function Sidebar() {
+  const alerts = useSectionAlerts()
   return (
     <aside className="fixed inset-y-4 left-4 z-30 hidden w-60 flex-col rounded-[2rem] bg-gradient-to-b from-surface-strong to-surface-strong/90 p-4 text-on-strong shadow-soft md:flex">
       <div className="mb-6 flex items-center gap-2.5 px-2 pt-2">
@@ -57,7 +80,7 @@ function Sidebar() {
       </div>
       <nav aria-label="Sezioni" className="flex flex-1 flex-col gap-1 overflow-y-auto">
         {SIDEBAR_ORDER.map((id) => (
-          <SidebarLink key={id} section={sectionById(id)} />
+          <SidebarLink key={id} section={sectionById(id)} alert={alerts.has(id)} />
         ))}
       </nav>
       <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
@@ -74,6 +97,7 @@ function MobileNav() {
   const primary = SECTIONS.filter((s) => s.mobilePrimary)
   const secondary = SECTIONS.filter((s) => !s.mobilePrimary)
   const moreActive = secondary.some((s) => isActive(s, pathname))
+  const alerts = useSectionAlerts()
 
   return (
     <>
@@ -89,9 +113,9 @@ function MobileNav() {
               key={s.id}
               to={s.path}
               end={s.path === '/'}
-              aria-label={s.label}
+              aria-label={alerts.has(s.id) ? `${s.label} (avviso)` : s.label}
               className={cn(
-                'flex h-12 items-center justify-center gap-1.5 rounded-full transition-all',
+                'relative flex h-12 items-center justify-center gap-1.5 rounded-full transition-all',
                 active ? 'bg-on-strong px-3.5 text-surface-strong shadow-soft' : 'w-11 text-on-strong/70',
               )}
             >
@@ -101,6 +125,7 @@ function MobileNav() {
                 aria-hidden
               />
               {active && <span className="text-xs font-semibold">{s.label}</span>}
+              {alerts.has(s.id) && <AlertDot className="top-2 right-1.5" />}
             </NavLink>
           )
         })}

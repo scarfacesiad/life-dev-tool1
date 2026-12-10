@@ -25,6 +25,7 @@ import { format } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { totals, useMoneyCategories, useMonthTransactions, useTransactionsBetween } from './api'
 import { byCategory, incomeSplit, monthsSeries, type CategoryAmount } from './stats'
+import { MoneyGoalsCard } from './MoneyGoals'
 
 const pct = (part: number, whole: number) =>
   whole > 0 ? `${formatNumber((part / whole) * 100, 0)}%` : '—'
@@ -90,6 +91,8 @@ export function OverviewTab({ month, today }: { month: MonthKey; today: string }
         isCurrent={isCurrent}
         month={month}
       />
+
+      <MoneyGoalsCard month={month} isCurrent={isCurrent} income={t.income} expense={t.expense} />
 
       <Card>
         <CardHeader title="Uscite per categoria" subtitle={formatEuro(t.expense)} />

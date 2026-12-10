@@ -1,6 +1,7 @@
 import type { DayKey, Goal, GoalArea, GoalHorizon, ID } from '@/db/types'
 import { diffDays } from '@/lib/dates'
 import type { Token } from '@/theme/tokens'
+import { capExceeded, isCap } from './linked'
 
 export const HORIZONS: GoalHorizon[] = ['short', 'medium', 'long']
 
@@ -47,9 +48,15 @@ export const AREA_META: Record<GoalArea, { label: string; token: Token }> = {
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0)
 
-/** Progresso proprio 0..1 (senza figli). Funziona anche per target in discesa (es. peso). */
+/**
+ * Progresso proprio 0..1 (senza figli). Funziona anche per target in discesa (es. peso).
+ * I collegati hanno `currentValue` già calcolato dalla fonte (vedi linked.ts).
+ * Un tetto di spesa vale 100% finché è rispettato e 0% quando è superato
+ * (la barra della card mostra invece quanto del tetto è stato usato).
+ */
 export function ownProgress(g: Goal): number {
   if (g.status === 'completed') return 1
+  if (isCap(g)) return g.targetValue == null ? 0 : capExceeded(g) ? 0 : 1
   if (g.progressType === 'checklist') {
     if (!g.steps.length) return 0
     return g.steps.filter((s) => s.done).length / g.steps.length

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import {
+  AlertTriangle,
   Archive,
   ArrowLeft,
+  Link2,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -25,7 +27,7 @@ import {
   type MenuItem,
 } from '@/components/ui'
 import type { DayKey, Goal, ID } from '@/db/types'
-import { formatDate } from '@/lib/dates'
+import { formatDate, formatMonth } from '@/lib/dates'
 import { formatNumber, parseDecimal } from '@/lib/numbers'
 import { fireConfetti } from '@/lib/confetti'
 import { cn } from '@/lib/cn'
@@ -37,7 +39,18 @@ import {
   setStatus,
   setSteps,
   toggleStep,
+  useGoalPeriods,
 } from './api'
+import {
+  CAP_TONE_TOKEN,
+  capExceeded,
+  capTone,
+  capUsage,
+  isCap,
+  isKnownSource,
+  isMonthlyMoney,
+  SOURCE_META,
+} from './linked'
 import { progressText, withUnit } from './format'
 import {
   AREA_META,
@@ -91,6 +104,12 @@ export function GoalDetail({
   const hasKids = countedChildren(goal.id, children).length > 0
   const meta = HORIZON_META[goal.horizon]
   const active = goal.status === 'active'
+  const cap = isCap(goal)
+  const monthly = isMonthlyMoney(goal)
+  const linkMeta =
+    goal.link && isKnownSource(goal.link.source) ? SOURCE_META[goal.link.source] : null
+  const ringValue = cap && active ? capUsage(goal) : p
+  const ringColor = cap && active ? CAP_TONE_TOKEN[capTone(goal)] : meta.token
 
   const complete = async () => {
     await setStatus(goal, 'completed')
@@ -184,15 +203,15 @@ export function GoalDetail({
       {/* Card scura di accento (decisione 3) */}
       <Card variant="strong" className="mt-5 flex items-center gap-5">
         <ProgressRing
-          value={p}
+          value={ringValue}
           size={92}
           stroke={9}
-          color={meta.token}
+          color={ringColor}
           track="on-strong"
           className="[&_circle:first-child]:opacity-15"
-          label={`Progresso ${Math.round(p * 100)}%`}
+          label={`${cap && active ? 'Tetto usato' : 'Progresso'} ${Math.round(ringValue * 100)}%`}
         >
-          <span className="text-xl font-bold tabular-nums">{Math.round(p * 100)}%</span>
+          <span className="text-xl font-bold tabular-nums">{Math.round(ringValue * 100)}%</span>
         </ProgressRing>
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="text-3xl leading-none font-bold tabular-nums">
@@ -203,9 +222,15 @@ export function GoalDetail({
               ? 'sotto-obiettivi completati'
               : count
                 ? 'step completati'
-                : goal.progressType === 'numeric'
-                  ? 'valore attuale / target'
-                  : 'progresso'}
+                : cap
+                  ? 'spesi questo mese / tetto'
+                  : monthly
+                    ? 'entrate di questo mese / target'
+                    : goal.progressType === 'numeric'
+                      ? 'valore attuale / target'
+                      : goal.progressType === 'linked'
+                        ? 'valore attuale / target'
+                        : 'progresso'}
           </div>
           {goal.status === 'completed' && goal.completedAt ? (
             <div className="text-sm font-medium text-success">
@@ -213,6 +238,8 @@ export function GoalDetail({
             </div>
           ) : goal.status === 'abandoned' ? (
             <div className="text-sm text-on-strong/60">Abbandonato</div>
+          ) : monthly ? (
+            <div className="text-sm text-on-strong/80">Si rinnova ogni mese</div>
           ) : goal.dueDate ? (
             <div
               className={cn(
@@ -229,7 +256,55 @@ export function GoalDetail({
         </div>
       </Card>
 
-      {active && p >= 1 && (
+      {linkMeta && goal.link && !hasKids && (
+        <p className="mt-3 flex items-center gap-1.5 text-sm text-muted">
+          <Link2 className="size-4 shrink-0" aria-hidden />
+          {linkMeta.describe(goal.link)}
+          {goal.progressType === 'linked' && goal.currentValue == null && ' · ancora nessun dato'}
+        </p>
+      )}
+
+      {active && cap && capTone(goal) !== 'ok' && (
+        <div
+          role="alert"
+          className={cn(
+            'mt-4 flex items-start gap-3 rounded-card p-4 text-sm',
+            capExceeded(goal) || capTone(goal) === 'over' ? 'bg-danger/12' : 'bg-warning/12',
+          )}
+        >
+          <AlertTriangle
+            className={cn(
+              'mt-0.5 size-5 shrink-0',
+              capTone(goal) === 'over' ? 'text-danger' : 'text-warning',
+            )}
+          />
+          <span>
+            {capExceeded(goal) ? (
+              <>
+                <b>Tetto superato</b> di{' '}
+                {withUnit((goal.currentValue ?? 0) - goal.targetValue!, '€')}.
+              </>
+            ) : capTone(goal) === 'over' ? (
+              <>
+                <b>Tetto raggiunto</b>: ogni altra spesa lo supera.
+              </>
+            ) : (
+              <>
+                Hai usato l’<b>{Math.round(capUsage(goal) * 100)}%</b> del tetto: restano{' '}
+                {withUnit(goal.targetValue! - (goal.currentValue ?? 0), '€')}.
+              </>
+            )}
+          </span>
+        </div>
+      )}
+
+      {active && monthly && !cap && p >= 1 && (
+        <div className="mt-4 rounded-card bg-success/12 p-4 text-sm font-medium">
+          Obiettivo di questo mese raggiunto! 🎉 Il mese prossimo si riparte da zero.
+        </div>
+      )}
+
+      {active && !monthly && p >= 1 && (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-card bg-success/12 p-4">
           <p className="flex-1 text-sm font-medium">
             Hai raggiunto il 100%: vuoi segnarlo come completato?
@@ -247,6 +322,8 @@ export function GoalDetail({
       {goal.progressType === 'checklist' && (goal.steps.length > 0 || !hasKids) && (
         <Steps goal={goal} editable={active} muted={hasKids} />
       )}
+
+      {monthly && <MonthlyHistory goal={goal} />}
 
       {(kids.length > 0 || (goal.horizon !== 'short' && active)) && (
         <section className="mt-6">
@@ -436,6 +513,55 @@ function Steps({ goal, editable, muted }: { goal: Goal; editable: boolean; muted
             <Plus className="size-4" />
           </IconButton>
         </form>
+      )}
+    </section>
+  )
+}
+
+function MonthlyHistory({ goal }: { goal: Goal }) {
+  const periods = useGoalPeriods(goal.id)
+  const cap = isCap(goal)
+  const hits = periods.filter((p) => p.achieved).length
+  return (
+    <section className="mt-6">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <h3 className="font-semibold">Storico mesi</h3>
+        {periods.length > 0 && (
+          <span className="text-sm text-muted tabular-nums">
+            {hits}/{periods.length} {cap ? 'rispettati' : 'raggiunti'}
+          </span>
+        )}
+      </div>
+      {periods.length === 0 ? (
+        <p className="text-sm text-muted">
+          Alla fine di ogni mese qui trovi se l’obiettivo è stato {cap ? 'rispettato' : 'raggiunto'}
+          .
+        </p>
+      ) : (
+        <ul className="grid gap-1.5">
+          {periods.map((p) => (
+            <li
+              key={p.id}
+              className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-2.5 text-sm shadow-soft"
+            >
+              <span
+                className={cn(
+                  'flex size-6 shrink-0 items-center justify-center rounded-full text-white',
+                  p.achieved ? 'bg-success' : 'bg-danger',
+                )}
+                aria-label={p.achieved ? 'Raggiunto' : 'Mancato'}
+              >
+                {p.achieved ? <Check className="size-4" /> : <X className="size-4" />}
+              </span>
+              <span className="flex-1 font-medium first-letter:uppercase">
+                {formatMonth(p.period)}
+              </span>
+              <span className="text-muted tabular-nums">
+                {formatNumber(Math.round(p.value), 0)} / {withUnit(p.target, '€')}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

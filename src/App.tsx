@@ -7,6 +7,7 @@ import { QuickAddProvider } from '@/app/QuickAdd'
 import { SectionPlaceholder } from '@/app/SectionPlaceholder'
 import { SECTIONS } from '@/app/sections'
 import { SettingsSync } from '@/app/SettingsSync'
+import { GoalsSync } from '@/features/obiettivi/GoalsSync'
 import PersonalePage from '@/features/personale/PersonalePage'
 import MoneyPage from '@/features/money/MoneyPage'
 import SonnoPage from '@/features/sonno/SonnoPage'
@@ -27,6 +28,7 @@ export default function App() {
         <BrowserRouter>
           <QuickAddProvider>
             <SettingsSync />
+            <GoalsSync />
             <Routes>
               <Route path="/dev/ui" element={<UiShowcase />} />
               <Route element={<AppShell />}>

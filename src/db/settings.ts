@@ -39,6 +39,10 @@ export interface SettingsMap {
   todo: {
     lastRecurrenceDay: string | null
   }
+  alerts: {
+    /** Tetti di spesa già notificati come superati: id obiettivo → mese. */
+    capOver: Record<string, string>
+  }
 }
 
 export type SettingKey = keyof SettingsMap
@@ -59,6 +63,7 @@ export const DEFAULT_SETTINGS: SettingsMap = {
     manualTargetKcal: null,
   },
   todo: { lastRecurrenceDay: null },
+  alerts: { capOver: {} },
 }
 
 export async function getSetting<K extends SettingKey>(key: K): Promise<SettingsMap[K]> {
