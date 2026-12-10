@@ -573,7 +573,7 @@ function PillTabs<T extends string>({
           role="tab"
           aria-selected={v === value}
           onClick={() => onChange(v)}
-          className="min-h-10 rounded-full bg-white/10 px-4 text-sm font-medium transition hover:bg-white/15 aria-selected:bg-on-strong aria-selected:text-surface-strong"
+          className="touch-target min-h-10 rounded-full bg-white/10 px-4 text-sm font-medium transition hover:bg-white/15 aria-selected:bg-on-strong aria-selected:text-surface-strong"
         >
           {label}
         </button>

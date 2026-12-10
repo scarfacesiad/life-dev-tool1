@@ -38,7 +38,7 @@ export function ThemePreview({
       aria-label={`Anteprima palette ${mode === 'dark' ? 'scura' : 'chiara'}`}
       role="img"
     >
-      <div className="flex gap-3" aria-hidden>
+      <div className="flex gap-3" aria-hidden inert>
         {/* sidebar */}
         <div className="flex w-14 shrink-0 flex-col items-center gap-2 rounded-[1.25rem] bg-surface-strong py-3">
           <span className="mb-1 text-[10px] font-bold text-on-strong">UrLife</span>

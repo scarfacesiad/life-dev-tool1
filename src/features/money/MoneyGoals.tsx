@@ -83,7 +83,7 @@ export function MoneyGoalsCard({
         action={
           <Link
             to="/obiettivi"
-            className="flex items-center gap-0.5 text-sm font-medium text-muted hover:text-text"
+            className="touch-target flex items-center gap-0.5 text-sm font-medium text-muted hover:text-text"
           >
             Obiettivi <ChevronRight className="size-4" />
           </Link>

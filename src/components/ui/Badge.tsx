@@ -20,7 +20,12 @@ export function Badge({
         'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold',
         className,
       )}
-      style={{ color: c, background: `color-mix(in srgb, ${c} 14%, transparent)` }}
+      // il colore pieno su fondo tinto non arriva a 4,5:1 (giallo, arancio, blu): lo si mescola col
+      // colore del testo (più scuro in chiaro, più chiaro in scuro)
+      style={{
+        color: `color-mix(in srgb, ${c} 55%, var(--ul-text))`,
+        background: `color-mix(in srgb, ${c} 14%, transparent)`,
+      }}
     >
       {children}
     </span>

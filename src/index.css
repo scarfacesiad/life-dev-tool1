@@ -57,6 +57,22 @@
   }
 }
 
+/*
+ * Area toccabile di almeno 44×44 px senza cambiare l'aspetto: uno pseudo-elemento invisibile
+ * centrato sul controllo (solo dove il controllo è più piccolo). Il controllo diventa
+ * "posizionato" se non lo è già, così lo pseudo-elemento si misura su di lui.
+ */
+@layer components {
+  .touch-target:not(.absolute, .fixed, .sticky) {
+    position: relative;
+  }
+  .touch-target::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc(50% - 22px)) min(0px, calc(50% - 22px));
+  }
+}
+
 @keyframes urlife-sheet-in {
   from {
     transform: translateY(100%);

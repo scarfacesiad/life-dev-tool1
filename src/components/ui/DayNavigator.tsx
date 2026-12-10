@@ -23,7 +23,7 @@ export function DayNavigator({
       type="button"
       aria-pressed={day === target}
       onClick={() => onChange(target)}
-      className="min-h-10 rounded-full px-4 text-sm font-medium text-muted transition aria-pressed:bg-surface aria-pressed:text-text aria-pressed:shadow-soft"
+      className="touch-target min-h-10 rounded-full px-4 text-sm font-medium text-muted transition aria-pressed:bg-surface aria-pressed:text-text aria-pressed:shadow-soft"
     >
       {label}
     </button>

@@ -92,7 +92,7 @@ export const DEFAULT_PALETTES: Record<ColorMode, Palette> = {
     'surface-strong': '#2C2C2C',
     'on-strong': '#F5F5F5',
     text: '#151515',
-    'text-muted': '#6E6E6E',
+    'text-muted': '#5E5E5E',
     border: '#D6D6D6',
     accent: '#E5603D',
     'on-accent': '#FFFFFF',

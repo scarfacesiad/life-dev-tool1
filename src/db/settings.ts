@@ -21,6 +21,8 @@ export interface SettingsMap {
   checkin: {
     time: string // "21:00"
     notificationsEnabled: boolean
+    /** Ultimo giorno logico già notificato (o già ricordato in app): una notifica al giorno. */
+    lastNotifiedDay: string | null
   }
   calendar: {
     addWorkoutsAutomatically: boolean
@@ -50,7 +52,7 @@ export type SettingKey = keyof SettingsMap
 export const DEFAULT_SETTINGS: SettingsMap = {
   general: { dayEndHour: 4, greetingName: '', lastBackupReminder: null, lastBackupAt: null },
   sleep: { targetBedtime: '23:30', targetWake: '07:30', targetHours: 8 },
-  checkin: { time: '21:00', notificationsEnabled: false },
+  checkin: { time: '21:00', notificationsEnabled: false, lastNotifiedDay: null },
   calendar: { addWorkoutsAutomatically: false, defaultCategoryId: null },
   nutrition: {
     age: null,

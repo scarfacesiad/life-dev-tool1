@@ -17,6 +17,7 @@ import type { CheckinAnswerType, CheckinQuestion } from '@/db/types'
 import { ANSWER_TYPE_LABELS } from '@/features/checkin/logic'
 import { cn } from '@/lib/cn'
 import { SortableList } from '../SortableList'
+import { NotificationSettings } from './NotificationSettings'
 import {
   deleteQuestion,
   isNumericType,
@@ -60,9 +61,11 @@ export function CheckinTab() {
           label="Promemoria alle"
           value={checkin.time}
           allowEmpty={false}
-          onChange={(v) => v && setSetting('checkin', { time: v })}
+          // con un orario nuovo la notifica di oggi può ripartire
+          onChange={(v) => v && setSetting('checkin', { time: v, lastNotifiedDay: null })}
           hint="Dopo quest'ora, se il check-in non è fatto, UrLife te lo ricorda appena la apri."
         />
+        <NotificationSettings enabled={checkin.notificationsEnabled} time={checkin.time} />
       </Card>
 
       <Card>

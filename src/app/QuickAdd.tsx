@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useState } from 'react'
 import { Sheet } from '@/components/ui'
-import { QuickForm, type QuickAddKind } from '@/features/home/QuickForms'
+import type { QuickAddKind } from '@/features/home/QuickForms'
 import { QUICK_ITEMS } from './quickItems'
 
 export type { QuickAddKind }
@@ -9,6 +9,11 @@ interface QuickAddApi {
   /** Senza argomento apre il foglio "+"; con una voce apre direttamente il suo form. */
   open: (kind?: QuickAddKind) => void
 }
+
+// i form (spesa, sonno, pasto…) si scaricano al primo uso: tengono leggero l'avvio dell'app
+const QuickForm = lazy(() =>
+  import('@/features/home/QuickForms').then((m) => ({ default: m.QuickForm })),
+)
 
 const QuickAddContext = createContext<QuickAddApi | null>(null)
 
@@ -43,7 +48,11 @@ export function QuickAddProvider({ children }: { children: React.ReactNode }) {
           ))}
         </div>
       </Sheet>
-      {kind && <QuickForm kind={kind} onClose={() => setKind(null)} />}
+      {kind && (
+        <Suspense fallback={null}>
+          <QuickForm kind={kind} onClose={() => setKind(null)} />
+        </Suspense>
+      )}
     </QuickAddContext.Provider>
   )
 }

@@ -1,7 +1,185 @@
 # UrLife
 
-App personale di life tracking (PC + telefono). Ancora in fase di progettazione.
+App personale di **life tracking** in italiano, per PC e telefono: dipendenze e to-do, soldi, sonno,
+fitness (scheda, corsa, alimentazione, peso), obiettivi, check-in serale e un calendario in stile
+Google Calendar. È una **PWA**: si installa sul telefono come un'app vera e funziona anche offline.
 
-- [`docs/PROMPT.md`](docs/PROMPT.md) — prompt completo per costruire l'app
-- [`docs/SPEC.md`](docs/SPEC.md) — prima bozza della specifica (precedente al prompt)
-- [`docs/riferimenti/`](docs/riferimenti/) — screenshot di riferimento per il design
+I dati restano **solo sul tuo dispositivo** (IndexedDB del browser): non c'è nessun server e nessun
+account. Per non perderli usa **Impostazioni → Dati → Esporta backup** (UrLife te lo ricorda ogni
+settimana).
+
+---
+
+## Avvio in locale
+
+Serve **Node.js 20 o più recente**.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Apri http://localhost:5173. In sviluppo il service worker è spento (niente offline né cache): per
+provare la PWA usa la build di produzione:
+
+```bash
+npm run build
+```
+
+```bash
+npm run preview
+```
+
+e apri http://localhost:4173.
+
+Altri comandi:
+
+| Comando | Cosa fa |
+|---|---|
+| `npm test` | test unitari (Vitest) dei calcoli |
+| `npm run lint` | controllo del codice (ESLint) |
+| `npm run build` | controllo dei tipi + build di produzione in `dist/` |
+
+La pagina interna `/dev/ui` mostra tutti i componenti grafici.
+
+---
+
+## Installarla sul telefono (PWA)
+
+L'app va prima pubblicata online (vedi [Deploy](#deploy-gratuito-su-vercel)): un telefono non può
+installarla da `localhost`.
+
+**Android (Chrome)**
+1. Apri l'indirizzo dell'app.
+2. Tocca **Installa** nel banner in basso oppure menu ⋮ → **Installa app** / **Aggiungi a schermata
+   Home**. Puoi farlo anche da **Impostazioni → Generale → App → Installa UrLife**.
+
+**iPhone / iPad (Safari)**
+1. Apri l'indirizzo dell'app **in Safari** (gli altri browser su iOS non installano le PWA).
+2. Tocca **Condividi** → **Aggiungi alla schermata Home** → **Aggiungi**.
+3. Apri UrLife dall'icona nella schermata Home (solo così le notifiche sono disponibili).
+
+**PC (Chrome / Edge)**: icona di installazione nella barra degli indirizzi, oppure **Impostazioni →
+Generale → App → Installa UrLife**.
+
+Dopo la prima apertura l'app funziona **offline**. Quando pubblichi una versione nuova compare il
+banner **«È disponibile una nuova versione» → Aggiorna** (l'app non si ricarica da sola, così non
+interrompe un allenamento o un check-in a metà). Si può controllare a mano da **Impostazioni →
+Generale → App → Cerca aggiornamenti**.
+
+> Attenzione: i dati sono legati al browser e all'indirizzo. L'app installata e la stessa app aperta
+> in un'altra scheda/browser **non condividono i dati**. Per passare i dati da un dispositivo
+> all'altro: Esporta backup su uno, Importa sull'altro.
+
+---
+
+## Deploy gratuito su Vercel
+
+Il repository contiene già `vercel.json` (build, cartella `dist`, rotte dell'app a pagina singola e
+cache corretta per il service worker).
+
+**Dal sito (consigliato)**
+1. Vai su [vercel.com](https://vercel.com) e accedi con GitHub (piano Hobby, gratuito).
+2. **Add New… → Project** → scegli questo repository → **Deploy**. Vercel riconosce Vite da solo;
+   non servono variabili d'ambiente.
+3. Ogni push sul branch principale pubblica una versione nuova; gli altri branch ottengono un
+   indirizzo di anteprima.
+
+**Da terminale**
+
+```bash
+npx vercel
+```
+
+```bash
+npx vercel --prod
+```
+
+**Netlify** (alternativa): build `npm run build`, cartella `dist`. Il file `public/_redirects` fa già
+funzionare le rotte (es. `/money`). Ricordati di non mettere in cache `sw.js` se aggiungi header
+personalizzati.
+
+L'HTTPS è obbligatorio per service worker e notifiche: Vercel e Netlify lo danno già.
+
+---
+
+## Notifiche del check-in: cosa funziona e cosa no
+
+Si attivano da **Impostazioni → Check-in → Notifica sul dispositivo** (con il pulsante «Invia una
+prova»). Alle 21:00 (orario modificabile), se il check-in di oggi non è fatto, arriva «È ora del tuo
+check-in 🌙»; toccandola si apre il check-in. Una sola notifica al giorno, e non oltre 3 ore
+dopo l'orario.
+
+UrLife non ha un server, quindi le notifiche sono **programmate dal dispositivo stesso**. Il web non
+permette a una pagina di programmare una notifica per un'ora precisa ad app chiusa, per cui:
+
+| Situazione | Arriva? |
+|---|---|
+| App aperta, anche in un'altra scheda o in background (PC, Android) | ✅ sì, all'orario |
+| Android, app **installata** e chiusa | 🟡 spesso: Chrome sveglia l'app ogni tanto (*Periodic Background Sync*), ma decide lui quando (di solito una volta ogni qualche ora, in base a quanto la usi). Può arrivare in ritardo o saltare |
+| PC, browser chiuso | ❌ no |
+| iPhone/iPad, app installata ma chiusa | ❌ no (iOS non supporta il controllo periodico) |
+| iPhone/iPad da Safari senza installarla | ❌ no (le notifiche web su iOS esistono solo per le app aggiunte alla Home, da iOS 16.4) |
+
+**Il promemoria in app c'è sempre**: se apri UrLife dopo l'orario e il check-in non è fatto, si apre
+subito il riquadro «Check-in di oggi non ancora fatto» (e un banner resta in Home). Il check-in di
+ieri si può recuperare fino alle 12:00.
+
+### Cosa servirebbe per notifiche affidabili (Web Push)
+
+Per ricevere la notifica **ad app chiusa su tutti i dispositivi, iPhone compreso** serve che sia un
+server a mandarla (Web Push). Il codice è già predisposto:
+
+- `src/sw/sw.ts` gestisce l'evento `push` (mostra `{title, body, url}` ricevuti) e il tocco sulla
+  notifica;
+- `subscribeToPush(vapidPublicKey)` in `src/features/checkin/notifications.ts` iscrive il
+  dispositivo e restituisce l'iscrizione da salvare sul server.
+
+Mancano:
+
+1. **Chiavi VAPID**: `npx web-push generate-vapid-keys` (la pubblica va nell'app, es. variabile
+   `VITE_VAPID_PUBLIC_KEY`; la privata solo sul server).
+2. **Un piccolo backend** che salvi l'iscrizione del dispositivo e l'orario del check-in, ad esempio
+   una funzione serverless su Vercel + un database gratuito (Supabase, Upstash Redis o Vercel KV).
+3. **Un job programmato** (Vercel Cron, ogni 15 minuti) che all'orario invii il push con la libreria
+   `web-push`. Per non disturbare a check-in fatto, il server dovrebbe sapere se è stato fatto
+   (serve una sincronizzazione minima, oppure si accetta che arrivi sempre).
+4. Su iPhone: iOS 16.4 o più recente e app installata nella schermata Home.
+
+---
+
+## Dati, backup e privacy
+
+- Database locale `urlife` (IndexedDB, Dexie). Il tema scelto è in `localStorage`.
+- **Esporta backup**: file JSON con tutti i dati e le preferenze. **Importa** sostituisce tutto (con
+  anteprima e conferma). **Cancella tutti i dati** chiede una doppia conferma.
+- Svuotare i dati del sito dal browser, o disinstallare l'app, **cancella tutto**: tieni un backup
+  recente.
+- Ogni record ha `updatedAt` e le eliminazioni lasciano una traccia (`tombstones`): il modello è già
+  pronto per una futura sincronizzazione (es. Supabase).
+
+---
+
+## Tecnologie e struttura
+
+Vite + React + TypeScript, Tailwind CSS 4, Dexie (IndexedDB), Recharts, date-fns (locale `it`),
+@dnd-kit, vite-plugin-pwa (service worker con Workbox), Vitest.
+
+```
+src/
+  app/          layout (sidebar PC, barra in basso telefono), "+" rapido, PWA (install, aggiornamenti)
+  components/   componenti grafici condivisi
+  db/           tabelle, tipi, impostazioni, repository
+  features/     una cartella per sezione: home, personale, money, sonno, obiettivi,
+                checkin, calendario, fitness, impostazioni
+  lib/          date (giornata che finisce alle 04:00), soldi, numeri, utilità
+  sw/           service worker (offline, notifiche, Web Push)
+  theme/        colori (variabili CSS), temi, contrasto
+```
+
+Documenti del progetto: [`PROMPT-APP.md`](PROMPT-APP.md) (requisiti), [`DECISIONI.md`](DECISIONI.md)
+(scelte prese), [`PIANO.md`](PIANO.md) (piano a blocchi), [`handoff.md`](handoff.md) (stato tecnico
+dettagliato). Gli screenshot di riferimento sono in [`docs/riferimenti/`](docs/riferimenti/).

@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { CalendarDays, Clock4, Hand, Moon } from 'lucide-react'
+import { AppWindow, CalendarDays, Clock4, Hand, Moon } from 'lucide-react'
 import { Card, CardHeader, Select, Switch, TextField } from '@/components/ui'
 import { setSetting, useSetting, useSettingMaybe } from '@/db/settings'
 import { useCalendarCategories } from '@/features/calendario/api'
 import { greetingTitle } from '@/features/home/stats'
 import { SleepTargetsFields } from '@/features/sonno/NightForm'
 import { useNow } from '@/lib/useNow'
+import { AppCard } from './AppCard'
 
 /** Ore proposte come fine della giornata (00:00–06:00). */
 const DAY_END_OPTIONS = [0, 1, 2, 3, 4, 5, 6]
@@ -80,6 +81,14 @@ export function GeneraleTab() {
       </Card>
 
       <CalendarSettings />
+
+      <AppCard
+        icon={
+          <SectionIcon token="calendario">
+            <AppWindow className="size-5" />
+          </SectionIcon>
+        }
+      />
     </div>
   )
 }

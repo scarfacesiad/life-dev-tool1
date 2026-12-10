@@ -165,7 +165,7 @@ export function CheckinTrend({
               aria-pressed={q.inChart}
               onClick={() => toggle(q)}
               className={cn(
-                'flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition',
+                'touch-target flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition',
                 q.inChart
                   ? 'border-border bg-surface'
                   : 'border-dashed border-border text-muted opacity-60',

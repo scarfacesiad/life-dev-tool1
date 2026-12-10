@@ -1,7 +1,7 @@
 # UrLife — Piano a blocchi
 
 > Riferimenti: `PROMPT-APP.md` (prompt + regole di lavoro), `DECISIONI.md` (risposte alle domande), `handoff.md` (stato e prossimi passi).
-> **Stato:** blocchi 00–22 completati; prossimo: Blocco 23.
+> **Stato:** tutti i blocchi (00–23) completati. Il piano è chiuso; eventuali migliorie vanno concordate (vedi "Idee future").
 > Ogni blocco: compila (`npm run build` senza errori), test passano (`npm test`), verificato nel browser, commit "Blocco XX — titolo", push.
 
 ## Checklist
@@ -29,7 +29,7 @@
 - [x] Blocco 20 — Home dashboard e inserimento rapido
 - [x] Blocco 21 — Impostazioni: aspetto e temi
 - [x] Blocco 22 — Impostazioni: gestione dati, categorie e backup
-- [ ] Blocco 23 — PWA, notifiche, README e deploy
+- [x] Blocco 23 — PWA, notifiche, README e deploy
 
 ---
 

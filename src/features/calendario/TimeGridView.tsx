@@ -341,7 +341,7 @@ export function TimeGridView({
                   onClick={() => onOpenDay(d)}
                   aria-label={`Apri ${d}`}
                   className={cn(
-                    'mt-0.5 mb-2 flex size-9 items-center justify-center rounded-full text-lg font-medium tabular-nums transition md:size-11 md:text-2xl',
+                    'touch-target mt-0.5 mb-2 flex size-9 items-center justify-center rounded-full text-lg font-medium tabular-nums transition md:size-11 md:text-2xl',
                     isToday ? 'bg-calendario text-white' : 'hover:bg-surface-muted',
                   )}
                 >
@@ -380,6 +380,9 @@ export function TimeGridView({
       {/* corpo scorrevole */}
       <div
         ref={scroller}
+        tabIndex={0}
+        role="region"
+        aria-label="Griglia oraria"
         className="relative min-h-0 flex-1 overflow-y-auto select-none [scrollbar-gutter:stable] [-webkit-touch-callout:none]"
         onContextMenu={(e) => e.preventDefault()}
       >
@@ -436,7 +439,7 @@ export function TimeGridView({
                   <div
                     className="pointer-events-none absolute right-0 left-0 z-10"
                     style={{ top: pxOf(nowMin) }}
-                    aria-label="Ora attuale"
+                    aria-hidden
                   >
                     <div className="h-0.5" style={{ background: NOW_LINE_COLOR }} />
                     <div

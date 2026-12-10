@@ -79,7 +79,7 @@ export function StatsPanel({ addictions, today }: { addictions: Addiction[]; tod
             type="button"
             aria-pressed={a.id === addiction.id}
             onClick={() => setSelectedId(a.id)}
-            className="flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-surface-muted px-3.5 text-sm font-medium transition aria-pressed:bg-surface-strong aria-pressed:text-on-strong"
+            className="touch-target flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-surface-muted px-3.5 text-sm font-medium transition aria-pressed:bg-surface-strong aria-pressed:text-on-strong"
           >
             <span aria-hidden>{a.emoji}</span>
             {a.name}

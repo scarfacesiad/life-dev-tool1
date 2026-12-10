@@ -11,8 +11,8 @@ import { GeneraleTab } from './generale/GeneraleTab'
 type Tab = 'generale' | 'checkin' | 'categorie' | 'aspetto' | 'dati'
 
 const TABS: { value: Tab; label: string; subtitle: string }[] = [
-  { value: 'generale', label: 'Generale', subtitle: 'Saluto, giornata, sonno e calendario' },
-  { value: 'checkin', label: 'Check-in', subtitle: 'Orario e domande del check-in' },
+  { value: 'generale', label: 'Generale', subtitle: 'Saluto, giornata, sonno, calendario e app' },
+  { value: 'checkin', label: 'Check-in', subtitle: 'Orario, notifica e domande del check-in' },
   {
     value: 'categorie',
     label: 'Categorie',
