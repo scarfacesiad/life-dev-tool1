@@ -1,6 +1,7 @@
 # UrLife — Handoff
 
-> Ultimo aggiornamento: dopo il **Blocco 22**, branch `claude/affectionate-ramanujan-y7uvdx`.
+> Ultimo aggiornamento: dopo il **Blocco 23** (piano originale 00–23 **completo**), branch `claude/affectionate-ramanujan-y7uvdx`.
+> In discussione con l'utente: account + sincronizzazione PC/telefono (proposta Blocchi 24–26, **non ancora approvata**, vedi §6).
 > Chi riparte: leggi questo file, poi `PIANO.md`, `DECISIONI.md` e `PROMPT-APP.md`.
 
 ---
@@ -9,7 +10,7 @@
 
 **UrLife** è un'app personale di life tracking, in italiano, per una sola persona, su PC e telefono. Valuta €, date gg/mm/aaaa, settimana da lunedì, orario 24h. Sezioni: Home, Personale (dipendenze + to-do), Fitness, Money, Sonno, Obiettivi, Check-in, Calendario (clone di Google Calendar), Impostazioni.
 
-**Stack:** Vite 8 + React 19 + TypeScript 6, Tailwind CSS 4 (config CSS-first in `src/index.css`), Dexie 4 (IndexedDB, solo locale, niente backend), Recharts 3, date-fns 4 (locale `it`), @dnd-kit (core, sortable, modifiers, utilities), lucide-react (icone), font Manrope self-hosted (`@fontsource-variable/manrope`), Vitest + jsdom + fake-indexeddb per i test. `vite-plugin-pwa` è installato ma **non ancora configurato** (Blocco 23).
+**Stack:** Vite 8 + React 19 + TypeScript 6, Tailwind CSS 4 (config CSS-first in `src/index.css`), Dexie 4 (IndexedDB, solo locale, niente backend), Recharts 3, date-fns 4 (locale `it`), @dnd-kit (core, sortable, modifiers, utilities), lucide-react (icone), font Manrope self-hosted (`@fontsource-variable/manrope`), Vitest + jsdom + fake-indexeddb per i test. PWA con `vite-plugin-pwa` 2 in modalità **injectManifest** (service worker scritto a mano in `src/sw/sw.ts`, Workbox 7.4: precaching + routing). Deploy previsto su **Vercel** (`vercel.json`). Versione app 1.0.0 (`package.json`, esposta come `__APP_VERSION__`).
 
 **Documenti:**
 - `PROMPT-APP.md`: prompt originale dell'app + REGOLE DI LAVORO (un blocco alla volta, commit "Blocco XX — titolo", report di 3–5 righe, fermarsi e chiedere se cambia il piano).
@@ -68,7 +69,7 @@ src/
                       useReminder.ts, api.ts, logic.ts (+ test), CheckinCharts (Andamento + Medie,
                       heatmap Calendario), AnswersSheet, stats.ts (normalizzazione, periodi, medie,
                       heatmap, + test)
-  features/home/      HomePage provvisoria (titolo + CheckinBanner + "in costruzione")
+  features/home/      HomePage (dashboard PC/telefono), HomeCards, QuickForms (form del "+", caricati con lazy), stats.ts
   features/calendario/ CalendarioPage (header Oggi ‹ › titolo + vista, sidebar PC ≥1024px con Crea,
                       MiniMonth, "I miei calendari" e TodoDock; su telefono/tablet titolo → mini calendario,
                       icona Calendari, "+"; vista e data nell'URL ?v=&d=; gestisce popover, form, dialog
@@ -120,6 +121,19 @@ src/
                       Home, useExportBackup); SortableList (elenco dnd-kit con maniglia)
   lib/download.ts     downloadJson (export di temi e backup)
   dev/UiShowcase.tsx  pagina interna /dev/ui con tutti i componenti
+  app/pwa/            install.ts (beforeinstallprompt, isStandalone, isIos, useInstallState, promptInstall;
+                      initInstallPrompt() chiamato in main.tsx), PwaUpdater.tsx (useRegisterSW: toast "funziona
+                      offline", banner "Aggiorna", controllo aggiornamenti ogni ora, messaggi di navigazione dal SW)
+  features/checkin/   + notifyLogic.ts (logica pura condivisa pagina/SW, + test), notifications.ts (permesso,
+                      showCheckinNotification, prova, Periodic Background Sync, subscribeToPush per Web Push futuro),
+                      CheckinNotifier.tsx (timer nella pagina, montato in App)
+  features/impostazioni/checkin/NotificationSettings.tsx   interruttore notifica + "Invia una prova"
+  features/impostazioni/generale/AppCard.tsx               card "App" (installa, offline, cerca aggiornamenti, versione)
+  sw/                 sw.ts (service worker), checkinStore.ts (lettura IndexedDB "grezza" dal SW, senza Dexie)
+  globals.d.ts        declare const __APP_VERSION__
+Radice: vercel.json (rotte SPA + cache di sw.js/index.html/manifest/assets), tsconfig.sw.json (lib WebWorker, solo
+src/sw; tsconfig.app esclude src/sw), public/icons (icon-192/512, maskable-512, apple-touch-icon), public/_redirects
+(Netlify), README.md (italiano: avvio, PWA, deploy, limiti notifiche, Web Push).
 ```
 
 ## 2. Cosa abbiamo fatto finora
@@ -148,7 +162,9 @@ src/
 - [x] **21 Impostazioni: aspetto e temi**: pagina `/impostazioni` (Aspetto). Modalità Chiaro/Scuro/Auto; temi predefiniti UrLife, Notte, Petrolio, Monocromo, Salvia con miniatura; temi personalizzati (salva come tema, aggiorna con i colori attuali, rinomina, esporta, elimina); esporta/importa file JSON del tema; ripristina default con conferma; toast con Annulla. Editor di tutti i 28 colori (sfondi e testo, accent e stati, 7 sezioni, 3 orizzonti obiettivi, 5 serie dei grafici) con palette chiara e scura separate, color picker nativo + campo esadecimale + ripristino del singolo colore; anteprima dal vivo della palette in modifica; card Leggibilità con 7 controlli di contrasto WCAG; colori di categorie Money, categorie calendario e dipendenze.
 - [x] **22 Impostazioni: dati, categorie e backup**: Impostazioni con 5 tab (`?tab=`): **Generale** (nome nel saluto con anteprima, fine della giornata 00–06, obiettivi di sonno con gli stessi campi del foglio di Sonno, categoria predefinita del calendario, interruttore "aggiungi sempre gli allenamenti al calendario"), **Check-in** (orario del promemoria; domande riordinabili con la maniglia, interruttore attiva/disattiva, foglio di modifica con testo, tipo, obbligatoria, nel grafico, campo di testo facoltativo con etichetta, riepilogo dipendenze; nuova domanda; elimina con Annulla; "Ripristina le domande predefinite"), **Categorie** (uscite, entrate, calendario e dipendenze: riordino, nome/emoji/colore, archivia/ripristina per Money e dipendenze, elimina; se la categoria è usata si sceglie dove spostare movimenti/eventi, con Annulla; nel form della dipendenza ora c'è "Spesa collegata"), **Aspetto** (Blocco 21), **Dati** (esporta backup JSON completo, importa con anteprima dei contenuti e conferma, cancella tutto con doppia conferma + parola "CANCELLA" e opzione per ripristinare anche il tema). Promemoria settimanale del backup in Home (Esporta ora / Più tardi).
 
-**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente; sezioni **Personale**, **Money**, **Sonno**, **Obiettivi** (con obiettivi collegati a Money, Sonno e Fitness) e **Check-in** complete, **Calendario** completo (viste, trascinamenti, ricorrenze, to-do → blocco), **Fitness** completa (Scheda, Corsa, Alimentazione, Peso e obiettivi). **Home** completa (dashboard + inserimento rapido). **Impostazioni** complete (Generale, Check-in, Categorie, Aspetto, Dati con backup/import/cancella tutto) + promemoria del backup in Home. **Test:** 190 verdi (29 file). Build e lint puliti. La card "Sigarette" in Personale ora mostra davvero i € del mese, perché esistono le spese.
+- [x] **23 PWA, notifiche, README e deploy**: manifest (nome, colori, icone any + maskable, scorciatoie Check-in/To-do/Calendario), service worker con precache di tutto (84 file, ~1,7 MB) → offline dopo il primo caricamento, navigazioni servite da `index.html`; toast "UrLife ora funziona anche offline"; banner "È disponibile una nuova versione → Aggiorna" (in alto su telefono, in basso a destra su PC). **Notifica del check-in**: Impostazioni → Check-in → "Notifica sul dispositivo" (chiede il permesso, messaggi per bloccate / iPhone non installata / non supportate) + "Invia una prova"; timer nella pagina all'orario (anche con scheda in background), controllo periodico del SW ad app chiusa (Periodic Background Sync, solo Chrome/Edge con app installata), una notifica al giorno, tocco → `/checkin?day=`. Struttura Web Push (evento `push` nel SW + `subscribeToPush`). Card **App** in Impostazioni → Generale. **Code-splitting**: pagine con `React.lazy`, form del "+" lazy, gruppi `react`/`data`/`charts`: avvio ~470 kB invece di 1,4 MB, niente più avviso di Vite. **Accessibilità** (axe-core su tutte le pagine, telefono/PC, chiaro/scuro): `text-muted` chiaro #6E6E6E → #5E5E5E, testo dei Badge mescolato col colore del testo, ARIA corretti (anello senza etichetta = decorativo, linea "ora attuale" aria-hidden, griglia del calendario `tabIndex=0 role=region`, anteprima tema `inert`), classe `touch-target` (area toccabile ≥44 px invisibile) su Button, IconButton, SegmentedControl, chip Oggi/Domani e alcuni controlli di pagina. README in italiano, `vercel.json`, `_redirects`.
+
+**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente; sezioni **Personale**, **Money**, **Sonno**, **Obiettivi** (con obiettivi collegati a Money, Sonno e Fitness) e **Check-in** complete, **Calendario** completo (viste, trascinamenti, ricorrenze, to-do → blocco), **Fitness** completa (Scheda, Corsa, Alimentazione, Peso e obiettivi). **Home** completa (dashboard + inserimento rapido). **Impostazioni** complete (Generale, Check-in, Categorie, Aspetto, Dati con backup/import/cancella tutto) + promemoria del backup in Home. **PWA** installabile e offline, notifica del check-in, aggiornamenti con banner. **Test:** 197 verdi (30 file). Build e lint puliti. La card "Sigarette" in Personale ora mostra davvero i € del mese, perché esistono le spese.
 
 ## 3. Decisioni prese
 
@@ -187,6 +203,10 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 - **Backup (Blocco 22):** file `{kind:'urlife-backup', version:1, schemaVersion: db.verno, exportedAt, tables:{<tabella>: righe[]}, theme}` con **tutte** le tabelle Dexie (anche `settings` e `tombstones`) + il tema di localStorage. `parseBackup` valida prima di scrivere: tipo e versione (versione più nuova → rifiutato), ogni riga è un oggetto con la chiave primaria stringa (`id`, per `settings` `key`), niente chiavi doppie, una sola notte/un solo check-in per giorno, file non vuoto; tabelle mancanti = vuote, tabelle sconosciute ignorate (avviso), tema passato da `sanitizeThemeSettings`. `restoreBackup` svuota e riempie tutte le tabelle in **un'unica transazione** (se fallisce non cambia niente; test) e mette `lastBackupAt` = `exportedAt`; il tema si applica con `setSettings`. `clearAllData` svuota tutto e rifà il **seed** (come al primo avvio); il tema si azzera solo se si spunta l'opzione. **Promemoria:** `backupReminderDue` = ultimo backup ≥7 giorni fa (o mai) **e** ultimo promemoria/rimando ≥7 giorni fa; `lastBackupReminder` null (primo avvio o dopo "cancella tutto") viene inizializzato da `SettingsSync` senza mostrare niente, quindi il primo promemoria arriva dopo 7 giorni. Esportare segna sia `lastBackupAt` sia `lastBackupReminder`. Banner `BackupBanner` in Home (telefono sotto il check-in dovuto, PC in cima alla colonna destra).
 - **Categorie (Blocco 22):** nomi unici per tipo senza distinguere maiuscole (`DuplicateNameError`; lo stesso nome può esistere tra entrate e uscite). Una categoria Money usata (movimenti o ricorrenti) non si elimina senza scegliere dove spostarli (`deleteMoneyCategory(c, moveTo)`), in alternativa si archivia (sparisce dai form, i movimenti restano); la dipendenza collegata segue la categoria nuova. Calendario: gli eventi vanno in un'altra categoria o "Nessuna categoria" (blu); se era la predefinita, la predefinita diventa la destinazione. Ogni eliminazione restituisce un Undo (rimette il record, toglie il tombstone e riassegna gli stessi id). Colore proposto per una nuova categoria = primo di `SWATCHES` non ancora usato. Il riordino usa `SortableList` (dnd-kit con maniglia, condiviso dalle tre liste e dalle domande); l'ordine delle dipendenze vale ovunque.
 - **Domande del check-in (Blocco 22):** serve sempre **almeno una domanda attiva obbligatoria** (`keepsOneRequired`; senza, `isComplete` sarebbe vero a check-in vuoto): disattivare/rendere facoltativa/eliminare l'ultima è bloccato con un messaggio. Il **tipo** si cambia solo se la domanda non ha ancora risposte (altrimenti i valori vecchi verrebbero letti con la scala sbagliata). Disattivare nasconde la domanda da flusso e grafici; eliminare lascia le risposte nei check-in passati (orfane, non mostrate), Annulla la rimette. Le domande di tipo testo non vanno nel grafico e non hanno campo extra (forzato da `saveQuestion`). "Ripristina predefinite" riattiva quelle con `builtinKey` e ricrea in fondo quelle eliminate. `dayEndHour` si sceglie tra 00 e 06 (il codice accetta 0–12) e vale solo per i dati nuovi.
+- **PWA (Blocco 23):** `registerType: 'prompt'` (mai ricarica automatica: potrei essere a metà di un allenamento), `injectRegister: false` (registra `PwaUpdater` con `virtual:pwa-register/react`), `devOptions` spento (in `npm run dev` niente SW: si prova con `npm run build` + `npm run preview`). Il SW fa `clientsClaim()` e `skipWaiting` solo su messaggio `SKIP_WAITING` (pulsante Aggiorna). Il manifest è in `vite.config.ts`; `theme-color` iniziale #EBEBEB, poi lo aggiorna `applyTheme`. Icone generate con Playwright da SVG (logo della sidebar: cerchio arancio + punto bianco su grafite #2C2C2C).
+- **Notifica del check-in (Blocco 23):** logica pura in `notifyLogic.ts` (senza DOM/Dexie, `dayEndHour` passato come parametro) usata da pagina e SW. Si notifica solo il giorno logico di **oggi**, dall'orario fino a **3 ore dopo** (`NOTIFY_WINDOW_HOURS`), se non fatto e se `settings.checkin.lastNotifiedDay !== oggi` (nuovo campo). Pagina (`CheckinNotifier`): `setTimeout` fino all'orario; allo scatto, se la pagina è **visibile** non mostra la notifica di sistema (basta il modal in app) ma segna comunque il giorno, se è nascosta mostra la notifica (`registration.showNotification`, senza SW `new Notification`). SW: evento `periodicsync` (tag `urlife-checkin-reminder`, minInterval 1 h, registrato quando la notifica è attiva e il permesso c'è) → legge IndexedDB con API grezza (apre il DB solo se esiste: `onupgradeneeded` → abort, per non creare un DB vuoto che salterebbe il seed di Dexie), notifica e scrive `lastNotifiedDay`. Cambiare l'orario o riattivare la notifica azzera `lastNotifiedDay`. Tag della notifica `urlife-checkin` (sostituisce la precedente). Tocco: il SW mette a fuoco una finestra aperta e le manda `{type:'urlife:navigate', url}` (PwaUpdater fa `navigate`), altrimenti `openWindow`. iOS: senza installazione `Notification` non esiste → stato `ios-install`.
+- **Code-splitting (Blocco 23):** gruppi rolldown in `build.rolldownOptions.output.codeSplitting.groups` con **priorità** (react 30, data 20, charts 10): un gruppo si porta dietro le dipendenze non catturate da gruppi più importanti, senza priorità React finiva nel chunk dei grafici e lo faceva precaricare all'avvio.
+- **Accessibilità (Blocco 23):** non toccati i colori del brand: testo bianco sull'arancio accent (3,45:1 chiaro, 3,0:1 scuro), blu Google del calendario, verde `success` sugli importi, chip della legenda spente, giorni fuori mese del mini calendario. **L'utente ha deciso di tenere l'arancio così** (risposta dopo il Blocco 23). `touch-target` (in `index.css`, `@layer components`): `::after` assoluto con `inset: min(0px, calc(50% - 22px))`, rende `relative` il controllo solo se non è già `absolute/fixed/sticky`; non usato nelle griglie fitte (numeri 1–10 del check-in) per non sovrapporre i vicini; gli `Switch` sono già dentro un'etichetta alta 44 px.
 - **Grafici** (seguendo la skill dataviz): barre sottili con raggio 4 in alto, griglia orizzontale discreta, tooltip `TooltipBox`, linea del limite tratteggiata ed etichettata (le barre non vengono colorate per stato), `animationDuration` breve.
 - **Lint:** la regola react-refresh vuole che i file `.tsx` esportino solo componenti (le utilità vanno in `.ts`). La regola react-hooks del compilatore vieta `setState` dentro `useEffect` e l'accesso a oggetti che contengono ref durante il render (per `useSortable` destrutturare subito).
 
@@ -267,13 +287,24 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 | Su telefono la tab "Dati" delle Impostazioni restava fuori schermo aprendo `?tab=dati` | Barra delle tab più larga di 390 px, scorre in orizzontale | `scrollIntoView({ inline: 'nearest' })` sulla tab attiva |
 | Script Playwright: `getByText` della domanda trova 2 elementi | L'interruttore ha un'etichetta `sr-only` "Attiva: <domanda>" | `getByRole('button', { name: /^Com’è andata/ })` |
 | Script Playwright: `getByLabel('Colore principale: codice colore')` trova 2 campi | Combacia anche "Testo su colore principale" | `{ exact: true }` |
+| Avviso Vite "chunk > 500 kB" (1,4 MB) | Tutte le pagine nel bundle iniziale | `React.lazy` sulle pagine e sui form del "+" + gruppi di chunk |
+| Chunk dei grafici precaricato all'avvio anche dopo lo split | Gruppi rolldown senza priorità: `charts` catturava anche React (sua dipendenza) | `priority` nei gruppi (react > data > charts) |
+| Test di App fallito ("heading Buon… non trovato") | La Home ora è lazy | `await screen.findByRole(..., { timeout: 5000 })` |
+| Lint `no-useless-assignment` nel SW (`let data = {}`) | Valore iniziale mai letto | `let data: {...}` senza valore |
+| Notifiche sempre "denied" negli script Playwright, anche con `grantPermissions` | Il `chromium.launch()` di default (headless shell) nega le notifiche | `chromium.launch({ channel: 'chromium' })` (headless nuovo) |
+| Banner "Aggiorna" coperto dal toast su telefono | Stessa posizione `bottom-24` | Banner in alto su telefono e in basso a destra su PC; niente toast se `reg.update()` trova una versione |
+| Script Playwright: `getByRole('button', { name: 'Aggiorna' })` trova 2 pulsanti | Combacia anche "Cerca aggiornamenti" | `{ exact: true }` |
+| axe: `aria-hidden-focus` / `nested-interactive` nell'anteprima del tema | Componenti veri (pulsanti) dentro `role="img"` | Attributo `inert` sul contenuto dell'anteprima |
+| axe: `scrollable-region-focusable` nel calendario | Griglia scorrevole senza elementi focalizzabili | `tabIndex={0} role="region" aria-label="Griglia oraria"` |
 
 ## 5. Stato attuale
 
-- Working tree **pulito**, tutto committato e pushato: ultimo blocco 22 ("Blocco 22 — Impostazioni: gestione dati, categorie e backup"). Nessun file a metà, nessun server lasciato acceso.
-- Nessun bug aperto noto.
-- Il bundle JS supera 500 kB (avviso di Vite, non un errore): da valutare il code-splitting per sezione nel Blocco 23.
-- Cose rimandate di proposito, da fare nei blocchi già previsti:
+- Working tree **pulito**: ultimo commit di codice "Blocco 23 — PWA, notifiche, README e deploy" (pushato), poi commit "handoff". Nessun file a metà, nessun server lasciato acceso.
+- **Piano originale completo** (Blocchi 00–23 spuntati in `PIANO.md`). Nessun bug aperto noto.
+- L'app **non è ancora pubblicata**: il deploy su Vercel lo deve fare l'utente col suo account (passi nel README).
+- Non verificato nel browser: il tocco su una notifica (`notificationclick`) non si può simulare in Playwright; verificati invece notifica dalla pagina (visibile/nascosta/all'orario), `periodicsync` dal SW via CDP (`ServiceWorker.dispatchPeriodicSyncEvent`), offline, installabilità (CDP `Page.getInstallabilityErrors` = []), aggiornamento 1.0.0 → 1.0.1 col banner.
+- 3 file toccati nel Blocco 23 non erano già formattati con Prettier (`DayNavigator.tsx`, `Progress.tsx`, `StatsPanel.tsx`): lasciati così per non sporcare i diff (regola già nota).
+- Cose rimandate di proposito (limiti voluti dei blocchi precedenti):
   - Home, limiti voluti del Blocco 20: il "+1" di una dipendenza dal foglio "+" richiede 3 tap (dalla card in Home è 1 tap); il "+min" delle dipendenze a tempo è solo in Personale; la card Fitness non avvia l'allenamento (porta alla tab Scheda); le card non si riordinano né si nascondono;
   - calendario, limiti voluti: niente trascinamento degli eventi "tutto il giorno" né da/verso la riga "tutto il giorno"; su touch niente maniglia di ridimensionamento (dopo il long-press si sposta soltanto, la durata si cambia nel form); il popover rapido si chiude cliccando fuori ma non crea subito un altro evento; niente "fine ripetizione" nel form (UNTIL nasce solo da "questo e successivi" e si conserva); con "successivi/tutti" le modifiche alle singole ripetizioni si perdono; il TodoDock mostra solo le to-do di oggi;
   - Impostazioni, limiti voluti del Blocco 22: niente "unisci categorie" separato (si fa eliminando e spostando); niente backup automatico/su cloud (solo file JSON scaricato); l'import sostituisce tutto (niente unione); le risposte delle domande eliminate restano orfane nel DB; il tipo di una domanda con risposte non si cambia; `checkin.notificationsEnabled` non ha ancora UI (→ Blocco 23);
@@ -284,18 +315,29 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
   - Fitness, peso, limiti voluti del Blocco 19: zoom con pinch solo da trackpad/rotella su PC (su telefono frecce e selettore); niente composizione corporea ("composizione corporea a 1 anno" si fa con un obiettivo numerico/checklist); il peso obiettivo del grafico è quello del profilo, un obiettivo collegato "Peso" ha il suo target (possono differire); le fonti settimanali non hanno storico.
   - Aspetto, limiti voluti del Blocco 21: i colori di categorie e dipendenze sono uguali in chiaro e scuro (hex nel record); il cerchio bianco delle icone nella sidebar non cambia col tema; il tema sta in localStorage (incluso nel backup); i colori fissi di Google nel calendario (linea "ora" rossa, evento senza categoria blu) non sono token.
   - Fitness, alimentazione, limiti voluti del Blocco 18: niente database alimenti esterno (decisione 26); niente storico dei target (lo storico usa il target attuale); un alimento "per 100 g" si registra solo in grammi e uno "per porzione" solo in porzioni; i pasti ricorrenti non si rinominano né si modificano (si eliminano e si risalvano).
+  - Blocco 23: notifica ad app chiusa solo dove il browser lo permette (Android + app installata, best effort); su iPhone e PC chiuso serve Web Push con un server; il riquadro di accessibilità per il contrasto dei colori del brand resta sotto 4,5:1 (scelta dell'utente).
 
 ## 6. Prossimi passi
 
-**Prossimo: Blocco 23 — PWA, notifiche, README e deploy** (vedi `PIANO.md`, decisioni 57 e §9.1 del prompt)
-- Manifest, icone, service worker (offline) con `vite-plugin-pwa` (già nelle dipendenze; `dev-dist` è in `.gitignore`), installabilità.
-- Notifica locale del check-in dove supportata (Notification API + SW) con interruttore in Impostazioni → Check-in (`settings.checkin.notificationsEnabled` esiste già) + il fallback in app già fatto; struttura pronta per Web Push.
-- Code-splitting per sezione (bundle > 500 kB: `React.lazy` sulle pagine in `App.tsx`).
-- Controllo finale accessibilità (focus, contrasto, target ≥44px).
-- README in italiano: avvio locale, installazione come PWA, deploy gratuito su Vercel, limiti delle notifiche e cosa serve per Web Push.
-- Finito quando: l'app si installa sul telefono, funziona offline, la notifica del check-in arriva dove supportato, il README spiega tutto.
+**Il piano è finito. In discussione: account e sincronizzazione PC ↔ telefono** (domanda dell'utente dopo il Blocco 23: "hai aggiunto la possibilità di creare un account per vedere i dati sia da PC che da telefono?" → no, oggi i dati sono solo locali; unico passaggio = Esporta/Importa backup, che sostituisce tutto).
 
-**Dopo il 23:** il piano è completo (è l'ultimo blocco di `PIANO.md`). Eventuali migliorie possibili, da concordare con l'utente prima di farle: i limiti voluti elencati nella sezione 5 (es. trascinamento degli eventi "tutto il giorno", fine ripetizione nel form del calendario, riordino delle card in Home, sync con Supabase sfruttando `updatedAt` + `tombstones`).
+Proposta fatta (aggiunta in `PIANO.md` come **proposta, non approvata**):
+- **Blocco 24 — Account e database online:** progetto Supabase, tabelle con Row Level Security (ogni riga con `user_id`, solo il proprietario legge/scrive), schermata di accesso, "Esci".
+- **Blocco 25 — Sincronizzazione:** push/pull delle modifiche basato su `updatedAt` (last-write-wins per record) e `tombstones` per le eliminazioni, coda offline, IndexedDB resta la fonte locale (app offline-first, pagine invariate), test sui conflitti.
+- **Blocco 26 — Primo collegamento e stato:** unione dei dati dei due dispositivi al primo accesso, indicatore "Sincronizzato / In attesa / Offline", aggiornamento quasi in tempo reale (Supabase Realtime) tra dispositivi aperti, README.
+- (Facoltativo, Blocco 27) Web Push affidabile anche su iPhone, ora possibile col server.
+
+Dove: l'utente ha chiesto "su Vercel?". Risposta data: Vercel ospita l'app ma non ha database né account propri (Vercel Postgres è stato chiuso); si crea **Supabase dal Marketplace/Storage del progetto Vercel** (piano gratuito, regione Europa/Frankfurt), così le variabili d'ambiente arrivano da sole nel progetto. Sconsigliato un database "puro" (Neon) + login fatto a mano.
+
+**Domande ancora aperte all'utente (aspettare le risposte prima di scrivere codice):**
+1. ok a Supabase (creato dal Marketplace di Vercel)? — consigliato sì;
+2. accesso con email + password (consigliato; il link magico su iPhone si apre in Safari e non nella PWA installata);
+3. l'utente crea progetto Vercel + database Supabase e manda **Project URL** e **anon key** (pubbliche); Claude prepara lo script SQL (tabelle + RLS) da incollare nell'editor SQL di Supabase;
+4. dati già presenti su entrambi i dispositivi? — consigliato: al primo accesso il PC carica tutto e il telefono unisce;
+5. sincronizzare anche tema e impostazioni (consigliato sì; il tema oggi è in localStorage `urlife.theme`);
+6. ok che i dati stiano su un server (Supabase, Europa, solo col suo account).
+
+Note per chi farà la sync: le tabelle Dexie sono 25 (`db.verno` nel backup), tutte con `id` UUID, `createdAt`, `updatedAt`, `deletedAt`; `settings` ha chiave `key`; `tombstones` registra le eliminazioni (`repos.X.remove`). Le chiavi Supabase vanno in variabili `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (Vercel le inietta col Marketplace; in locale `.env.local`, già ignorato da git con `*.local`). Il service worker precache non deve intercettare le chiamate a Supabase (sono su un altro dominio: ok di default).
 
 ## 7. Come avviare e testare
 
@@ -303,7 +345,8 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 npm install          # dipendenze
 npm run dev          # http://localhost:5173  (pagina componenti: /dev/ui)
 npm run build        # tsc -b + build di produzione (deve passare senza errori)
-npm test             # Vitest (190 test)
+npm test             # Vitest (197 test)
+npm run preview      # serve dist/ su http://localhost:4173 (per provare PWA, offline, notifiche)
 npm run lint         # ESLint (deve risultare pulito)
 ```
 
@@ -316,3 +359,5 @@ Home: le azioni rapide si trovano con `getByRole('group', { name: 'Inserimento r
 Impostazioni → Aspetto: i colori si cambiano con `getByLabel('Colore principale: codice colore', { exact: true })` (fill + Enter; `exact` serve perché esiste anche "Testo su colore principale"), il tema si applica con `getByRole('button', { name: /^Tema Notte/ })`, la palette da modificare con i tab "Palette chiara"/"Palette scura", "Salva come tema" apre il campo "Nome del tema", l'import con `getByLabel('File del tema da importare').setInputFiles(...)`, il menu di un tema salvato è "Azioni del tema <nome>", il colore di una categoria con "Colore di <nome>".
 
 Impostazioni (Blocco 22): le tab si aprono con `/impostazioni?tab=checkin|categorie|aspetto|dati` (Generale è il default); il nome del saluto con `getByLabel('Il tuo nome (facoltativo)')` + Enter; una domanda si apre con `getByRole('button', { name: /^Com’è andata/ })`, la nuova con "Nuova" → `getByLabel('Domanda')` → tipo `getByRole('button', { name: 'Slider 1–10' })` → "Aggiungi domanda"; il menu di una categoria è "Azioni: <nome>" (attenzione: "Sigarette" esiste sia come categoria sia come dipendenza) → menuitem "Elimina" → chip della destinazione → "Sposta ed elimina". Backup: `Promise.all([p.waitForEvent('download'), click 'Esporta backup'])` (contesto con `acceptDownloads: true`) e `download.saveAs(file)`; import con `getByLabel('File di backup da importare').setInputFiles(file)` → "Importa e sostituisci"; cancella tutto: "Cancella tutti i dati…" → "Continua" → `getByLabel('Scrivi CANCELLA per confermare')` → "Cancella tutto". Il promemoria del backup si forza scrivendo in `settings` (chiave `general`) `lastBackupReminder` vecchio di 8 giorni e `lastBackupAt: null`; attenzione che nella Home anche il banner ha un pulsante "Più tardi" (per il modal del check-in cercarlo dentro `getByRole('dialog')`).
+
+PWA e notifiche (Blocco 23): provare sempre su `npm run build` + `npx vite preview --port 4173` (in dev il SW è spento); dopo il primo `goto` aspettare `navigator.serviceWorker.ready` e fare `reload()` per avere la pagina controllata. Installabilità: CDP `Page.getInstallabilityErrors` e `Page.getAppManifest`. Offline: `context.setOffline(true)` e navigare. Notifiche: `chromium.launch({ channel: 'chromium' })` + `context.grantPermissions(['notifications'], { origin })`; le notifiche mostrate si leggono con `(await navigator.serviceWorker.ready).getNotifications()`; per la pagina "nascosta" `addInitScript` che ridefinisce `document.visibilityState` = 'hidden'; il controllo del SW si lancia con CDP `ServiceWorker.enable` (l'id arriva da `ServiceWorker.workerRegistrationUpdated`) + `ServiceWorker.dispatchPeriodicSyncEvent({ origin, registrationId, tag: 'urlife-checkin-reminder' })`; per orario e `lastNotifiedDay` scrivere `settings` chiave `checkin` in IndexedDB. Aggiornamento: cambiare `version` in `package.json`, rifare la build mentre la pagina è aperta, "Cerca aggiornamenti" → `getByRole('button', { name: 'Aggiorna', exact: true })` (poi rimettere la versione). Accessibilità: `axe-core` installato **nella scratchpad** (non nel progetto), iniettato con `addScriptTag` e `axe.run` con tag wcag2a/wcag2aa/wcag21aa.

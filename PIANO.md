@@ -192,6 +192,15 @@
 - README in italiano: avvio locale, installazione come PWA, deploy gratuito su Vercel, limiti delle notifiche e cosa serve per Web Push.
 - **Finito quando:** Lighthouse segna l'app come installabile, funziona offline dopo il primo caricamento, build di produzione ok.
 
+## Proposta in attesa di ok (dopo il Blocco 23)
+
+Account e sincronizzazione PC ↔ telefono con Supabase creato dal Marketplace di Vercel. **Non approvata**: prima servono le risposte alle domande in `handoff.md` §6.
+
+- [ ] Blocco 24 — Account e database online (Supabase, tabelle con RLS, accesso email + password, "Esci")
+- [ ] Blocco 25 — Sincronizzazione (push/pull per `updatedAt`, tombstones, coda offline, test sui conflitti)
+- [ ] Blocco 26 — Primo collegamento e stato (unione dei dati dei due dispositivi, indicatore di sync, Realtime, README)
+- [ ] (Facoltativo) Blocco 27 — Web Push affidabile (anche iPhone)
+
 ## Idee future (fuori dal piano)
 - Sync con Supabase.
 - Web Push affidabile (server).
