@@ -45,15 +45,16 @@ create policy "records_update_own" on public.records
 create policy "records_delete_own" on public.records
   for delete to authenticated using ((select auth.uid()) = user_id);
 
--- Ultima modifica vince: un aggiornamento più vecchio di quello salvato viene ignorato
--- (anche se arriva dopo, es. da un telefono rimasto offline). synced_at lo decide il server.
+-- Ultima modifica vince: un aggiornamento più vecchio di quello salvato (o della stessa ora, cioè
+-- la stessa versione rimandata) viene ignorato, anche se arriva dopo (es. da un telefono rimasto
+-- offline). synced_at lo decide il server.
 create or replace function public.records_before_write()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  if tg_op = 'UPDATE' and new.updated_at < old.updated_at then
+  if tg_op = 'UPDATE' and new.updated_at <= old.updated_at then
     return null; -- tiene la versione già salvata
   end if;
   new.synced_at := clock_timestamp();

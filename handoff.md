@@ -2,6 +2,7 @@
 
 > Ultimo aggiornamento: dopo il **Blocco 24 — Account e database online**, branch `claude/affectionate-ramanujan-y7uvdx`.
 > Piano originale 00–23 completo; in corso l'**estensione account + sincronizzazione PC ↔ telefono** (Blocchi 24–27, approvata). Prossimo: **Blocco 25 — Sincronizzazione**.
+> **Aggiornamento dopo l'handoff:** fatto anche il **Blocco 25 — Sincronizzazione** (dettagli in `PIANO.md`; codice in `src/sync/engine.ts`, `manager.ts`, `mergeSettings.ts`, `src/db/stamp.ts`). Prossimo: Blocco 26. Le note di §6 sul Blocco 25 sono superate; riscrivere tutto al prossimo "HANDOFF".
 > Chi riparte: leggi questo file, poi `PIANO.md`, `DECISIONI.md` e `PROMPT-APP.md`.
 
 ---

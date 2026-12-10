@@ -31,7 +31,7 @@
 - [x] Blocco 22 — Impostazioni: gestione dati, categorie e backup
 - [x] Blocco 23 — PWA, notifiche, README e deploy
 - [x] Blocco 24 — Account e database online
-- [ ] Blocco 25 — Sincronizzazione
+- [x] Blocco 25 — Sincronizzazione
 - [ ] Blocco 26 — Primo collegamento e stato
 - [ ] (Facoltativo) Blocco 27 — Web Push affidabile (anche iPhone)
 
@@ -208,10 +208,14 @@ Approvata dall'utente ("procedi") con le risposte consigliate di `handoff.md` §
 - **Finito quando:** con un Supabase (simulato nei test) creo l'account, accedo, ricarico e resto dentro, esco; senza chiavi la scheda spiega cosa fare; build e test ok.
 
 ### Blocco 25 — Sincronizzazione
-- Push delle modifiche locali (record con `updatedAt` più recente dell'ultimo invio + tombstones) e pull delle novità per `synced_at` (con un piccolo margine), ultima modifica vince per record; coda offline e nuovo tentativo al ritorno online; settings e tema inclusi.
-- Le scritture che arrivano dal server non devono rigenerare un push (niente ping-pong).
-- Test sui conflitti (modifica vs modifica, modifica vs eliminazione, dispositivo rimasto offline).
-- **Finito quando:** due browser con lo stesso account vedono gli stessi dati dopo una sincronizzazione, anche dopo modifiche fatte offline.
+- Motore `src/sync/engine.ts`: un giro = scarica le righe con `synced_at` ≥ ultimo download − 60 s (a pagine da 500), poi invia i record con `updatedAt` > ultimo invio − 5 s (indice `updatedAt`, Dexie v2) + i tombstones come righe `deleted`. Vince il più recente per record; i record appena scaricati o inviati non si rimandano (niente ping-pong). Indici unici (`checkins.day`, `sleepEntries.day`): resta il più recente, l'altro diventa un'eliminazione.
+- **Timbro automatico** (`src/db/stamp.ts`, hook Dexie): ogni scrittura dell'app riceve `updatedAt = adesso` (anche gli "Annulla" che rimettono una copia vecchia); le scritture della sync e dei dati iniziali sono "raw" e tengono le loro date. Per `settings` anche l'ora di ogni campo (`fields`) → unione campo per campo (`mergeSettings.ts`).
+- **Id fissi** per dati iniziali (`seed-…`, con `updatedAt` 2000-01-01 così ogni modifica vince), istanze delle to-do ricorrenti (`<ricorrenza>:<giorno>`) e mesi chiusi degli obiettivi (`<obiettivo>:<mese>`): niente doppioni tra dispositivi.
+- Tema sincronizzato (riga `theme/theme`, data di modifica in localStorage `urlife.theme.updatedAt`).
+- Gestore `src/sync/manager.ts`: parte all'accesso, 1,5 s dopo ogni modifica, al ritorno online, in primo piano e ogni minuto; nuovi tentativi da 15 s a 5 min. Punto della sync in localStorage `urlife.sync` (per account: con un altro account si riparte da zero e si unisce).
+- Con l'account attivo "Importa backup" e "Cancella tutto" valgono ovunque (record con l'ora attuale + eliminazioni per quelli spariti).
+- Scheda Account: stato (Sincronizzato / In attesa / Sincronizzo… / Offline / Errore), ultima sincronizzazione, "Sincronizza ora". Trigger SQL: ignora anche gli aggiornamenti con la stessa data.
+- **Finito quando:** due browser con lo stesso account vedono gli stessi dati dopo una sincronizzazione, anche dopo modifiche fatte offline. ✔ verificato con due browser e un Supabase simulato; 15 test sul motore (conflitti, eliminazioni, "Annulla", offline, check-in doppi, impostazioni, tema, cambio account).
 
 ### Blocco 26 — Primo collegamento e stato
 - Primo accesso su un dispositivo con dati: unione (il PC carica tutto, il telefono unisce); cambio di account sullo stesso dispositivo gestito con una domanda.

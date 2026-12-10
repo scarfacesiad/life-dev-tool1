@@ -159,8 +159,22 @@ locale come prima. I dati restano sempre anche sul dispositivo (l'app funziona o
 online è [Supabase](https://supabase.com) (piano gratuito), protetto da regole per cui ogni account
 legge e scrive solo le proprie righe.
 
-> Stato: Blocco 24 = account (accesso, creazione, password dimenticata, "Esci"). La
-> sincronizzazione vera e propria dei dati arriva con i Blocchi 25–26.
+**Come funziona la sincronizzazione**
+- Si accede con lo stesso account su PC e telefono (Impostazioni → Account). Da lì in poi i dati si
+  allineano da soli: poco dopo ogni modifica, all'apertura dell'app, al ritorno online e ogni
+  minuto mentre è aperta. C'è anche **Sincronizza ora**.
+- Offline l'app funziona come sempre: le modifiche restano in coda e partono al ritorno della
+  connessione.
+- Se lo stesso dato viene cambiato su due dispositivi, **vince la modifica più recente**. Le
+  impostazioni si uniscono campo per campo (es. il nome cambiato sul PC e l'orario del check-in
+  cambiato sul telefono restano entrambi). Sincronizzati anche tema e colori.
+- Al primo accesso i dati del dispositivo si uniscono a quelli online (le categorie, le domande e
+  le dipendenze di esempio hanno lo stesso codice su ogni dispositivo, quindi non si duplicano).
+- Con l'account attivo, **Importa backup** e **Cancella tutti i dati** valgono per tutti i
+  dispositivi.
+- Ancora da fare (Blocco 26): indicatore dello stato nella barra laterale e aggiornamento
+  istantaneo tra due dispositivi aperti nello stesso momento (oggi arriva entro un minuto, o
+  subito con "Sincronizza ora").
 
 **1. Crea il database dal progetto Vercel**
 1. Su Vercel apri il progetto di UrLife → **Storage** (o **Integrations → Marketplace**) →
@@ -209,8 +223,9 @@ sicurezza la danno le regole RLS dello script. **Non** usare mai la `service_rol
   anteprima e conferma). **Cancella tutti i dati** chiede una doppia conferma.
 - Svuotare i dati del sito dal browser, o disinstallare l'app, **cancella tutto**: tieni un backup
   recente.
-- Ogni record ha `updatedAt` e le eliminazioni lasciano una traccia (`tombstones`): è la base della
-  sincronizzazione con Supabase (vedi sopra). Con l'account, la sessione è salvata in
+- Ogni record ha `updatedAt` (messo in automatico a ogni scrittura, `src/db/stamp.ts`) e le
+  eliminazioni lasciano una traccia (`tombstones`): è la base della sincronizzazione con Supabase
+  (vedi sopra). Con l'account, la sessione è salvata in
   `localStorage` (`urlife.auth`); la password non viene mai salvata dall'app.
 
 ---
@@ -229,7 +244,7 @@ src/
                 checkin, calendario, fitness, impostazioni
   lib/          date (giornata che finisce alle 04:00), soldi, numeri, utilità
   sw/           service worker (offline, notifiche, Web Push)
-  sync/         account Supabase (configurazione, accesso) e, dal Blocco 25, sincronizzazione
+  sync/         account Supabase (accesso) e sincronizzazione (motore, unione impostazioni, gestore)
   theme/        colori (variabili CSS), temi, contrasto
 supabase/
   schema.sql    tabella del database online + regole di sicurezza (da incollare in Supabase)

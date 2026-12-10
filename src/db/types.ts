@@ -33,6 +33,8 @@ export interface SettingRecord {
   key: string
   value: unknown
   updatedAt: ISODateTime
+  /** Ora dell'ultima modifica di ogni campo di `value` (per unire le impostazioni tra dispositivi). */
+  fields?: Record<string, ISODateTime>
 }
 
 // ---------- Personale: dipendenze ----------

@@ -125,3 +125,43 @@ test('promemoria settimanale del backup', () => {
     ),
   ).toBe(false)
 })
+
+describe('con l’account attivo vale su tutti i dispositivi', () => {
+  const OLD = '2020-01-01T00:00:00.000Z'
+
+  test('cancella tutto: tombstone per ogni record sparito, dati iniziali "nuovi"', async () => {
+    const run = await repos.runs.add({ day: '2026-12-09', km: 5, durationSec: null, notes: '' })
+    await setSetting('sleep', { targetHours: 7 })
+    await clearAllData({ everywhere: true })
+    expect((await db.tombstones.get(run.id))?.table).toBe('runs')
+    expect((await db.tombstones.get('sleep'))?.table).toBe('settings')
+    // i dati iniziali restano e ricevono l'ora attuale (sostituiscono le copie online)
+    expect(await db.tombstones.get('seed-money-expense-cibo')).toBeUndefined()
+    const cibo = await db.moneyCategories.get('seed-money-expense-cibo')
+    expect(cibo!.updatedAt > OLD).toBe(true)
+  })
+
+  test('senza account: niente tombstones e date dei dati iniziali "di fabbrica"', async () => {
+    await repos.runs.add({ day: '2026-12-09', km: 5, durationSec: null, notes: '' })
+    await clearAllData()
+    expect(await db.tombstones.count()).toBe(0)
+    expect((await db.moneyCategories.get('seed-money-expense-cibo'))!.updatedAt).toBe(
+      '2000-01-01T00:00:00.000Z',
+    )
+  })
+
+  test('importa: i record del file vincono, quelli non presenti vengono eliminati', async () => {
+    const keep = await repos.runs.add({ day: '2026-12-01', km: 1, durationSec: null, notes: '' })
+    const backup = await buildBackup(DEFAULT_THEME_SETTINGS)
+    backup.tables.runs = [{ ...backup.tables.runs[0], updatedAt: OLD }]
+    const extra = await repos.runs.add({ day: '2026-12-02', km: 2, durationSec: null, notes: '' })
+    await restoreBackup(structuredClone(backup), { everywhere: true })
+    expect((await db.runs.get(keep.id))!.updatedAt > OLD).toBe(true)
+    expect(await db.runs.get(extra.id)).toBeUndefined()
+    expect((await db.tombstones.get(extra.id))?.table).toBe('runs')
+
+    // senza account il file viene ripristinato com'è
+    await restoreBackup(backup)
+    expect((await db.runs.get(keep.id))!.updatedAt).toBe(OLD)
+  })
+})

@@ -6,6 +6,7 @@ import {
   EyeOff,
   KeyRound,
   LogOut,
+  RefreshCw,
   ShieldCheck,
   UserRound,
 } from 'lucide-react'
@@ -18,7 +19,11 @@ import {
   TextField,
   useToast,
 } from '@/components/ui'
+import { formatDateTime } from '@/features/impostazioni/dati/format'
+import { cn } from '@/lib/cn'
 import { auth, useAuth, type AuthResult } from '@/sync/auth'
+import { syncNow, useSyncStatus, type SyncPhase } from '@/sync/manager'
+import type { Token } from '@/theme/tokens'
 import { MIN_PASSWORD } from '@/sync/authErrors'
 
 function SectionIcon({ children, token }: { children: React.ReactNode; token: string }) {
@@ -211,10 +216,32 @@ function SignInCard({ loading }: { loading: boolean }) {
   )
 }
 
+const PHASE: Record<SyncPhase, { label: string; token: Token; text: string }> = {
+  off: { label: 'Connesso', token: 'success', text: 'Avvio della sincronizzazione…' },
+  pending: {
+    label: 'In attesa',
+    token: 'warning',
+    text: 'Ci sono modifiche da inviare: partono tra un attimo.',
+  },
+  syncing: { label: 'Sincronizzo…', token: 'accent', text: 'Sto allineando i dati…' },
+  synced: {
+    label: 'Sincronizzato',
+    token: 'success',
+    text: 'I dati di questo dispositivo sono allineati con quelli online.',
+  },
+  offline: {
+    label: 'Offline',
+    token: 'text-muted',
+    text: 'Sei offline: UrLife funziona lo stesso e le modifiche partono al ritorno della connessione.',
+  },
+  error: { label: 'Errore', token: 'danger', text: '' },
+}
+
 function SignedInCard({ email }: { email: string }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const initial = email.trim().charAt(0).toUpperCase() || '?'
+  const sync = useSyncStatus()
 
   const signOut = async () => {
     setBusy(true)
@@ -246,18 +273,42 @@ function SignedInCard({ email }: { email: string }) {
           <p className="truncate font-semibold" title={email}>
             {email}
           </p>
-          <Badge token="success" className="mt-1">
-            Connesso
+          <Badge token={PHASE[sync.phase].token} className="mt-1">
+            {PHASE[sync.phase].label}
           </Badge>
         </div>
       </div>
-      <p className="mt-4 text-sm text-muted">
-        Usa lo stesso account sul telefono e sul PC. La sincronizzazione dei dati tra i dispositivi
-        arriva con il prossimo aggiornamento di UrLife: per ora i dati restano su questo
-        dispositivo.
+      <p className="mt-4 text-sm text-muted" aria-live="polite">
+        {sync.phase === 'error' && sync.error ? (
+          <span style={{ color: 'color-mix(in srgb, var(--ul-danger) 60%, var(--ul-text))' }}>
+            Sincronizzazione non riuscita: {sync.error} Riprovo da solo tra poco.
+          </span>
+        ) : (
+          PHASE[sync.phase].text
+        )}
+        {sync.lastSyncAt && (
+          <span className="mt-1 block text-xs">
+            Ultima sincronizzazione: {formatDateTime(sync.lastSyncAt)}
+          </span>
+        )}
+      </p>
+      <p className="mt-3 text-sm text-muted">
+        Usa lo stesso account sul telefono e sul PC: le modifiche passano da sole tra i dispositivi,
+        anche quelle fatte offline (partono appena torna la connessione).
       </p>
       <Button
         className="mt-5"
+        block
+        icon={<RefreshCw className={cn('size-4', sync.phase === 'syncing' && 'animate-spin')} />}
+        disabled={sync.phase === 'syncing'}
+        onClick={async () => {
+          if (await syncNow()) toast.show('Dati sincronizzati', { kind: 'success' })
+        }}
+      >
+        Sincronizza ora
+      </Button>
+      <Button
+        className="mt-2"
         variant="secondary"
         block
         icon={<LogOut className="size-4" />}
@@ -339,7 +390,8 @@ function PrivacyCard() {
         </li>
         <li>
           <strong className="text-text">Online, solo se accedi.</strong> I dati vanno nel database
-          Supabase dell’app (server in Europa) e sono leggibili solo con il tuo account.
+          Supabase dell’app (server in Europa), sono leggibili solo con il tuo account e si
+          allineano da soli tra i dispositivi.
         </li>
         <li>
           <strong className="text-text">La password</strong> non è mai salvata in UrLife: la

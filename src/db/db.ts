@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { seedDatabase } from './seed'
+import { installStamping, markRaw } from './stamp'
 import type {
   Addiction,
   AddictionEvent,
@@ -27,6 +28,49 @@ import type {
   WorkoutPlan,
   WorkoutSession,
 } from './types'
+
+const SCHEMA_V1 = {
+  settings: 'key',
+  tombstones: 'id, table, deletedAt',
+
+  addictions: 'id, order, archived',
+  addictionEvents: 'id, addictionId, day, [addictionId+day], at',
+  todos: 'id, day, [day+order], recurrenceId, status',
+  todoRecurrences: 'id, active',
+
+  moneyCategories: 'id, type, order',
+  transactions: 'id, day, type, categoryId, descriptionKey, [type+day]',
+  recurringTransactions: 'id, active',
+
+  sleepEntries: 'id, &day',
+
+  goals: 'id, horizon, status, area, parentId, dueDate',
+  goalPeriods: 'id, goalId, [goalId+period]',
+
+  checkinQuestions: 'id, order, builtinKey',
+  checkins: 'id, &day',
+
+  calendarCategories: 'id, order',
+  events: 'id, start, end, seriesId, todoId, rrule',
+
+  workoutPlans: 'id, active',
+  workoutDays: 'id, planId, order',
+  exercises: 'id, dayId, order, name',
+  workoutSessions: 'id, day, dayId, startedAt',
+  runs: 'id, day, km',
+  foods: 'id, name, useCount, lastUsedAt',
+  foodLogs: 'id, day, [day+meal], foodId',
+  mealTemplates: 'id, meal',
+  weights: 'id, day, at',
+}
+
+/** v2: stesso schema + indice `updatedAt` (i tombstones hanno già `deletedAt`). */
+const SCHEMA_V2: Record<string, string> = Object.fromEntries(
+  Object.entries(SCHEMA_V1).map(([name, spec]) => [
+    name,
+    name === 'tombstones' ? spec : `${spec}, updatedAt`,
+  ]),
+)
 
 export class UrLifeDB extends Dexie {
   settings!: EntityTable<SettingRecord, 'key'>
@@ -64,43 +108,16 @@ export class UrLifeDB extends Dexie {
 
   constructor(name = 'urlife') {
     super(name)
-    this.version(1).stores({
-      settings: 'key',
-      tombstones: 'id, table, deletedAt',
+    this.version(1).stores(SCHEMA_V1)
+    // v2: indice `updatedAt` su ogni tabella, per trovare in fretta cosa sincronizzare
+    this.version(2).stores(SCHEMA_V2)
 
-      addictions: 'id, order, archived',
-      addictionEvents: 'id, addictionId, day, [addictionId+day], at',
-      todos: 'id, day, [day+order], recurrenceId, status',
-      todoRecurrences: 'id, active',
-
-      moneyCategories: 'id, type, order',
-      transactions: 'id, day, type, categoryId, descriptionKey, [type+day]',
-      recurringTransactions: 'id, active',
-
-      sleepEntries: 'id, &day',
-
-      goals: 'id, horizon, status, area, parentId, dueDate',
-      goalPeriods: 'id, goalId, [goalId+period]',
-
-      checkinQuestions: 'id, order, builtinKey',
-      checkins: 'id, &day',
-
-      calendarCategories: 'id, order',
-      events: 'id, start, end, seriesId, todoId, rrule',
-
-      workoutPlans: 'id, active',
-      workoutDays: 'id, planId, order',
-      exercises: 'id, dayId, order, name',
-      workoutSessions: 'id, day, dayId, startedAt',
-      runs: 'id, day, km',
-      foods: 'id, name, useCount, lastUsedAt',
-      foodLogs: 'id, day, [day+meal], foodId',
-      mealTemplates: 'id, meal',
-      weights: 'id, day, at',
-    })
+    installStamping(this)
 
     this.on('populate', (tx) => {
-      // Esegue il seed dentro la transazione di creazione del database.
+      // Esegue il seed dentro la transazione di creazione del database, senza "timbro":
+      // i dati iniziali tengono SEED_UPDATED_AT (vedi seed.ts).
+      markRaw(tx)
       return seedDatabase(tx.db as UrLifeDB)
     })
   }

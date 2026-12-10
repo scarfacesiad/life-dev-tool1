@@ -8,11 +8,19 @@ import { addDaysKey, WEEKDAY_SHORT, weekdayOf } from '@/lib/dates'
 // ---------- Letture ----------
 
 export function useTodos(day: DayKey) {
-  return useLive(() => db.todos.where('[day+order]').between([day, -Infinity], [day, Infinity]).toArray(), [day], [] as Todo[])
+  return useLive(
+    () => db.todos.where('[day+order]').between([day, -Infinity], [day, Infinity]).toArray(),
+    [day],
+    [] as Todo[],
+  )
 }
 
 export function useRecurrences() {
-  return useLive(async () => (await db.todoRecurrences.toArray()).sort((a, b) => a.order - b.order), [], [] as TodoRecurrence[])
+  return useLive(
+    async () => (await db.todoRecurrences.toArray()).sort((a, b) => a.order - b.order),
+    [],
+    [] as TodoRecurrence[],
+  )
 }
 
 export function recurrenceAppliesTo(r: TodoRecurrence, day: DayKey) {
@@ -21,6 +29,9 @@ export function recurrenceAppliesTo(r: TodoRecurrence, day: DayKey) {
 }
 
 // ---------- Ricorrenze ----------
+
+/** Id dell'istanza di una to-do ricorrente in un giorno. */
+export const recurringTodoId = (recurrenceId: ID, day: DayKey) => `${recurrenceId}:${day}`
 
 /** Crea le istanze delle to-do ricorrenti per il giorno (idempotente). */
 export async function ensureRecurringForDay(day: DayKey) {
@@ -34,6 +45,8 @@ export async function ensureRecurringForDay(day: DayKey) {
       .filter((r) => !have.has(r.id))
       .sort((a, b) => a.order - b.order)
       .map((r) => ({
+        // id fisso: due dispositivi che generano la stessa istanza creano lo stesso record (sync)
+        id: recurringTodoId(r.id, day),
         day,
         title: r.title,
         status: 'open' as const,
@@ -43,7 +56,12 @@ export async function ensureRecurringForDay(day: DayKey) {
         movedTo: null,
         eventId: null,
       }))
-    if (toAdd.length) await repos.todos.bulkAdd(toAdd)
+    // l'istanza può già esistere staccata dalla ricorrenza (o arrivare dalla sync): non si duplica
+    const present = new Set(
+      (await db.todos.bulkGet(toAdd.map((t) => t.id))).filter(Boolean).map((t) => t!.id),
+    )
+    const fresh = toAdd.filter((t) => !present.has(t.id))
+    if (fresh.length) await repos.todos.bulkAdd(fresh)
   })
 }
 
@@ -98,7 +116,8 @@ export async function toggleTodo(t: Todo) {
 }
 
 export async function renameTodo(t: Todo, title: string) {
-  if (title.trim() && title.trim() !== t.title) await repos.todos.update(t.id, { title: title.trim() })
+  if (title.trim() && title.trim() !== t.title)
+    await repos.todos.update(t.id, { title: title.trim() })
 }
 
 export async function deleteTodo(t: Todo) {
@@ -127,10 +146,17 @@ export const moveTarget = (day: DayKey, today: DayKey) => {
 export async function moveTodo(t: Todo, target: DayKey) {
   if (t.status === 'done') return
   await db.transaction('rw', db.todos, async () => {
-    const last = await db.todos.where('[day+order]').between([target, -Infinity], [target, Infinity]).last()
+    const last = await db.todos
+      .where('[day+order]')
+      .between([target, -Infinity], [target, Infinity])
+      .last()
     // le ricorrenti hanno già la loro istanza nel giorno successivo: non duplicarle
     const dup = t.recurrenceId
-      ? await db.todos.where('day').equals(target).filter((x) => x.recurrenceId === t.recurrenceId).first()
+      ? await db.todos
+          .where('day')
+          .equals(target)
+          .filter((x) => x.recurrenceId === t.recurrenceId)
+          .first()
       : undefined
     if (!dup) {
       await repos.todos.add({
@@ -202,5 +228,8 @@ export function useTodoHistory() {
 export function describeWeekdays(w: Weekday[] | null) {
   if (!w || w.length === 7) return 'Ogni giorno'
   if (w.length === 5 && [1, 2, 3, 4, 5].every((d) => w.includes(d as Weekday))) return 'Lun–ven'
-  return [...w].sort().map((d) => WEEKDAY_SHORT[d]).join(', ')
+  return [...w]
+    .sort()
+    .map((d) => WEEKDAY_SHORT[d])
+    .join(', ')
 }

@@ -97,13 +97,15 @@ export async function restoreDefaultQuestions() {
   const defaults = defaultCheckinQuestions()
   let order = Math.max(-1, ...all.map((q) => q.order)) + 1
   let added = 0
-  await db.transaction('rw', db.checkinQuestions, async () => {
+  await db.transaction('rw', db.checkinQuestions, db.tombstones, async () => {
     for (const d of defaults) {
       const found = all.find((q) => q.builtinKey === d.builtinKey)
       if (found) {
         if (!found.active) await repos.checkinQuestions.update(found.id, { active: true })
       } else {
-        await db.checkinQuestions.add({ ...d, order: order++ })
+        // stesso id fisso della domanda eliminata: va tolto anche il suo tombstone
+        await db.checkinQuestions.put({ ...d, order: order++ })
+        await db.tombstones.delete(d.id)
         added++
       }
     }

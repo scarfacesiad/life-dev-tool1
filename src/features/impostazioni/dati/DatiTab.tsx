@@ -4,6 +4,7 @@ import { Button, Card, CardHeader, Sheet, TextField, useToast } from '@/componen
 import { useSetting } from '@/db/settings'
 import { cn } from '@/lib/cn'
 import { useNow } from '@/lib/useNow'
+import { useAuth } from '@/sync/auth'
 import { useTheme } from '@/theme/ThemeProvider'
 import { DEFAULT_THEME_SETTINGS } from '@/theme/themeSettings'
 import {
@@ -31,6 +32,7 @@ function ExportCard() {
   const { lastBackupAt } = useSetting('general')
   const now = useNow(60_000)
   const exportBackup = useExportBackup()
+  const synced = useAuth().status === 'signedIn'
   const stale =
     !lastBackupAt || now - new Date(lastBackupAt).getTime() >= BACKUP_REMINDER_DAYS * 86_400_000
   return (
@@ -42,7 +44,11 @@ function ExportCard() {
           </span>
         }
         title="Backup"
-        subtitle="I dati di UrLife sono salvati solo su questo dispositivo."
+        subtitle={
+          synced
+            ? 'I dati sono su questo dispositivo e online, col tuo account.'
+            : 'I dati di UrLife sono salvati solo su questo dispositivo.'
+        }
       />
       <p className="text-3xl font-semibold tracking-tight">{formatBackupAge(lastBackupAt, now)}</p>
       <p className={cn('mt-1 text-sm', stale ? 'text-warning' : 'opacity-70')}>
@@ -130,12 +136,13 @@ function ImportSheet({
   const toast = useToast()
   const exportBackup = useExportBackup()
   const [busy, setBusy] = useState(false)
+  const everywhere = useAuth().status === 'signedIn'
 
   const doImport = async () => {
     if (!result?.ok) return
     setBusy(true)
     try {
-      await restoreBackup(result.backup)
+      await restoreBackup(result.backup, { everywhere })
       if (result.backup.theme) setSettings(result.backup.theme)
       onClose()
       toast.show('Backup importato: tutti i dati sono stati ripristinati', { kind: 'success' })
@@ -196,7 +203,9 @@ function ImportSheet({
           )}
           <p className="flex items-start gap-2 rounded-2xl bg-warning/12 p-3 text-sm">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
-            Tutti i dati attuali verranno sostituiti. Se vuoi conservarli, esportali prima.
+            {everywhere
+              ? 'Tutti i dati attuali verranno sostituiti, anche online e sugli altri dispositivi collegati al tuo account. Se vuoi conservarli, esportali prima.'
+              : 'Tutti i dati attuali verranno sostituiti. Se vuoi conservarli, esportali prima.'}
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             <Button
@@ -226,6 +235,7 @@ function ClearCard() {
   const [resetTheme, setResetTheme] = useState(false)
   const [word, setWord] = useState('')
   const [busy, setBusy] = useState(false)
+  const everywhere = useAuth().status === 'signedIn'
 
   const close = () => {
     setStep(0)
@@ -236,7 +246,7 @@ function ClearCard() {
   const clear = async () => {
     setBusy(true)
     try {
-      await clearAllData()
+      await clearAllData({ everywhere })
       if (resetTheme) setSettings(DEFAULT_THEME_SETTINGS)
       close()
       toast.show('Tutti i dati sono stati cancellati', { kind: 'success' })
@@ -260,7 +270,9 @@ function ClearCard() {
       />
       <p className="text-sm text-muted">
         Elimina movimenti, to-do, dipendenze, sonno, obiettivi, check-in, calendario, fitness e
-        impostazioni da questo dispositivo. Non si può annullare: esporta prima un backup.
+        impostazioni{' '}
+        {everywhere ? 'da tutti i dispositivi e dal database online' : 'da questo dispositivo'}. Non
+        si può annullare: esporta prima un backup.
       </p>
       <Button className="mt-4" variant="danger" block onClick={() => setStep(1)}>
         Cancella tutti i dati…
@@ -276,8 +288,11 @@ function ClearCard() {
         {step === 1 && (
           <div className="grid gap-4">
             <p className="text-sm text-muted">
-              Verranno eliminati tutti i dati di UrLife su questo dispositivo. Ripartirai con le
-              categorie, le domande e le dipendenze di esempio iniziali.
+              Verranno eliminati tutti i dati di UrLife{' '}
+              {everywhere
+                ? 'su questo dispositivo, online e sugli altri dispositivi collegati al tuo account'
+                : 'su questo dispositivo'}
+              . Ripartirai con le categorie, le domande e le dipendenze di esempio iniziali.
             </p>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
               <input
