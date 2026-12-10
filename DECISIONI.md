@@ -92,3 +92,9 @@
 65. Primo collegamento con dati su entrambi i dispositivi: il PC carica tutto, il telefono unisce.
 66. Si sincronizzano anche tema e impostazioni.
 67. Ok che i dati stiano su Supabase (Europa), leggibili solo col proprio account; l'app resta offline-first e funziona anche senza account.
+
+## Notifiche ad app chiusa (Blocco 27, facoltativo, avviato con "procedi" con le scelte consigliate)
+68. Web Push con Supabase: Edge Function `checkin-push` + pg_cron ogni 5 minuti (niente Vercel Cron: sul piano gratuito gira una volta al giorno).
+69. Nessuna chiave da creare a mano: le chiavi VAPID le genera la funzione e restano nel database.
+70. Il dispositivo si iscrive da solo con account collegato + notifica del check-in accesa; si cancella spegnendo la notifica o con "Esci". Nessun interruttore separato.
+71. Il server non manda il push se il check-in di oggi è già fatto (lo legge dai dati sincronizzati) e usa il fuso orario del dispositivo; una notifica al giorno per dispositivo; la notifica locale resta come riserva.

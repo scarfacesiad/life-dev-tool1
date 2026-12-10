@@ -1,7 +1,7 @@
 /**
  * Notifiche del check-in lato pagina (Notification API + service worker).
- * Limiti: senza server (Web Push) le notifiche programmate non sono garantite ad app chiusa,
- * vedi README. Il fallback in app (modal + banner) resta sempre attivo.
+ * Limiti: senza server (Web Push, push.ts) le notifiche programmate non sono garantite ad app
+ * chiusa, vedi README. Il fallback in app (modal + banner) resta sempre attivo.
  */
 import { isIos, isStandalone } from '@/app/pwa/install'
 import {
@@ -103,27 +103,4 @@ export async function setPeriodicCheck(enabled: boolean) {
   }
 }
 
-// ----- Web Push (non ancora usato: serve un server, vedi README) -----
-
-function base64UrlToBytes(base64Url: string) {
-  const pad = '='.repeat((4 - (base64Url.length % 4)) % 4)
-  const raw = atob((base64Url + pad).replace(/-/g, '+').replace(/_/g, '/'))
-  return Uint8Array.from(raw, (ch) => ch.charCodeAt(0))
-}
-
-/**
- * Iscrive questo dispositivo alle notifiche push con la chiave pubblica VAPID del server.
- * Il risultato (endpoint + chiavi) va mandato al server, che all'orario del check-in invia il push;
- * il service worker (evento `push` in src/sw/sw.ts) mostra già la notifica.
- */
-export async function subscribeToPush(vapidPublicKey: string) {
-  const reg = await swRegistration()
-  if (!reg || !('pushManager' in reg)) throw new Error('Web Push non supportato')
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: base64UrlToBytes(vapidPublicKey),
-    }))
-  return sub.toJSON()
-}
+// Web Push (notifica ad app chiusa mandata dal server): vedi push.ts

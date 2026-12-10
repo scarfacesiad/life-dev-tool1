@@ -1,7 +1,7 @@
 # UrLife — Piano a blocchi
 
 > Riferimenti: `PROMPT-APP.md` (prompt + regole di lavoro), `DECISIONI.md` (risposte alle domande), `handoff.md` (stato e prossimi passi).
-> **Stato:** piano originale (00–23) completato. Estensione **account e sincronizzazione** (Blocchi 24–26) completata; resta il Blocco 27 facoltativo.
+> **Stato:** piano originale (00–23) completato. Estensione **account e sincronizzazione** (Blocchi 24–27) completata, compreso il Blocco 27 facoltativo (Web Push).
 > Ogni blocco: compila (`npm run build` senza errori), test passano (`npm test`), verificato nel browser, commit "Blocco XX — titolo", push.
 
 ## Checklist
@@ -33,7 +33,7 @@
 - [x] Blocco 24 — Account e database online
 - [x] Blocco 25 — Sincronizzazione
 - [x] Blocco 26 — Primo collegamento e stato
-- [ ] (Facoltativo) Blocco 27 — Web Push affidabile (anche iPhone)
+- [x] (Facoltativo) Blocco 27 — Web Push affidabile (anche iPhone)
 
 ---
 
@@ -225,6 +225,10 @@ Approvata dall'utente ("procedi") con le risposte consigliate di `handoff.md` §
 
 ### (Facoltativo) Blocco 27 — Web Push affidabile
 - Notifica del check-in anche ad app chiusa su iPhone e PC, con un server (Supabase Edge Function + cron).
+- `supabase/push.sql` (rieseguibile, dopo `schema.sql`): tabella `push_subscriptions` (endpoint, chiavi, fuso orario, `last_sent_day`; RLS: ognuno vede/cancella le proprie), iscrizione con `urlife_push_register` (security definer: lo stesso browser passa al nuovo account), `push_config` (segreto del cron, chiavi VAPID, indirizzo della funzione; nessun accesso dall'app), `urlife_push_targets()` (solo service role: dispositivi con notifica attiva + impostazioni + check-in fatti degli ultimi 3 giorni, letti da `records`), `urlife_push_tick()` chiamata da **pg_cron ogni 5 minuti** → `pg_net` chiama la funzione solo se è installata e c'è almeno un iscritto.
+- `supabase/functions/checkin-push/index.ts`: **un file senza dipendenze** da incollare nel pannello di Supabase. Web Push fatto con WebCrypto (cifratura aes128gcm RFC 8291 + firma VAPID RFC 8292), chiavi VAPID **generate dalla funzione** alla prima chiamata (niente da configurare); GET = chiave pubblica, `run` (con segreto del cron) = promemoria nel fuso del dispositivo con la stessa logica di `notifyLogic.ts`, `test` (utente collegato) = prova; 404/410 → iscrizione cancellata.
+- App: `push.ts` + `PushNotifier` iscrivono da soli il dispositivo con account + notifica accesa + permesso (e la cancellano spegnendo la notifica o con "Esci"); stato e "Invia una prova dal server" in Impostazioni → Check-in; il SW segna il giorno come notificato quando arriva il push (niente doppioni con la notifica locale). README: passi di installazione.
+- **Finito quando:** con la funzione e il database (simulati) il dispositivo si iscrive, la prova arriva, all'orario arriva il push cifrato una volta sola e non arriva a check-in fatto. ✔ verificato: vettore di prova dell'RFC 8291, funzione eseguita in **Deno** con Supabase e servizio push simulati (push decifrato, firma VAPID valida, un invio al giorno), SQL su PGlite (permessi, cambio account, cron), browser (iscrizione con fuso, prova, push nel SW con CDP, spegni/esci cancellano, funzione mancante → messaggio + Riprova). Non provato con un Supabase e un servizio push veri.
 
 ## Idee future (fuori dal piano)
 - Import da Google Calendar.

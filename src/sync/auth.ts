@@ -41,6 +41,7 @@ export function createAuthStore(getClient: () => Promise<SupabaseClient> | null)
     recovery: false,
   }
   const listeners = new Set<() => void>()
+  const beforeSignOut = new Set<() => Promise<void>>()
   let started: Promise<void> | null = null
 
   const set = (patch: Partial<AuthState>) => {
@@ -134,8 +135,25 @@ export function createAuthStore(getClient: () => Promise<SupabaseClient> | null)
      * Esce solo da questo dispositivo; i dati locali restano. Con `scope: 'local'` la sessione
      * locale si cancella prima di avvisare il server, quindi si esce anche offline.
      */
+    /**
+     * Da fare prima di uscire, finché la sessione è ancora valida (es. cancellare l'iscrizione alle
+     * notifiche push). Non blocca l'uscita: dopo 3 secondi (o offline) si esce comunque.
+     */
+    onBeforeSignOut(fn: () => Promise<void>) {
+      beforeSignOut.add(fn)
+      return () => {
+        beforeSignOut.delete(fn)
+      }
+    },
+
     signOut: () =>
       withClient(async (c) => {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        await Promise.race([
+          Promise.allSettled([...beforeSignOut].map((fn) => fn())),
+          new Promise((resolve) => (timer = setTimeout(resolve, 3_000))),
+        ])
+        clearTimeout(timer)
         await c.auth.signOut({ scope: 'local' })
         set({ status: 'signedOut', user: null, recovery: false })
         return { ok: true }

@@ -5,7 +5,8 @@
  * - navigazioni (es. /money) servite da index.html (app a pagina singola);
  * - notifica del check-in: controllo periodico (Periodic Background Sync, solo Chrome/Edge con app
  *   installata) e tocco sulla notifica che apre il check-in;
- * - Web Push pronto da collegare: l'evento `push` mostra la notifica ricevuta dal server.
+ * - Web Push (Blocco 27): l'evento `push` mostra la notifica mandata dal server (Edge Function
+ *   `checkin-push`), anche ad app chiusa.
  */
 import { clientsClaim } from 'workbox-core'
 import {
@@ -72,7 +73,16 @@ self.addEventListener('periodicsync', ((event: PeriodicSyncEvent) => {
   if (event.tag === PERIODIC_SYNC_TAG) event.waitUntil(checkCheckin())
 }) as EventListener)
 
-// Web Push (futuro): il server manda {title, body, url, tag}
+/** Dopo un push del check-in il controllo locale non deve notificare di nuovo lo stesso giorno. */
+async function markPushedDay(url: string) {
+  const day = new URL(url, self.location.origin).searchParams.get('day')
+  if (!day) return
+  const snap = await readCheckinSnapshot(() => day)
+  await snap?.markNotified(day)
+}
+
+// Web Push: il server manda {title, body, url, tag}. Va sempre mostrata una notifica (su iPhone
+// un push senza notifica fa revocare l'iscrizione).
 self.addEventListener('push', (event) => {
   let data: { title?: string; body?: string; url?: string; tag?: string }
   try {
@@ -80,13 +90,18 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { body: event.data?.text() }
   }
+  const tag = data.tag ?? CHECKIN_NOTIFICATION_TAG
+  const url = data.url ?? '/checkin'
   event.waitUntil(
-    show(
-      data.title ?? CHECKIN_NOTIFICATION.title,
-      data.body ?? CHECKIN_NOTIFICATION.body,
-      data.url ?? '/checkin',
-      data.tag ?? CHECKIN_NOTIFICATION_TAG,
-    ),
+    (async () => {
+      await show(
+        data.title ?? CHECKIN_NOTIFICATION.title,
+        data.body ?? CHECKIN_NOTIFICATION.body,
+        url,
+        tag,
+      )
+      if (tag === CHECKIN_NOTIFICATION_TAG) await markPushedDay(url).catch(() => {})
+    })(),
   )
 })
 

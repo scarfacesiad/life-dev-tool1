@@ -11,6 +11,7 @@ import { PwaUpdater } from '@/app/pwa/PwaUpdater'
 import { GoalsSync } from '@/features/obiettivi/GoalsSync'
 import { CheckinReminder } from '@/features/checkin/CheckinReminder'
 import { CheckinNotifier } from '@/features/checkin/CheckinNotifier'
+import { PushNotifier } from '@/features/checkin/PushNotifier'
 import type { SectionId } from '@/app/sections'
 
 // Una pagina per file: si scarica quando serve (il service worker le mette comunque tutte in cache).
@@ -54,6 +55,7 @@ export default function App() {
             <GoalsSync />
             <CheckinReminder />
             <CheckinNotifier />
+            <PushNotifier />
             <PwaUpdater />
             <Routes>
               <Route path="/dev/ui" element={page(<UiShowcase />)} />
