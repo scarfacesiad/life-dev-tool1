@@ -6,6 +6,8 @@ import { cn } from '@/lib/cn'
 import { tokenVar } from '@/theme/tokens'
 import { SECTIONS, SIDEBAR_ORDER, sectionById, type Section } from './sections'
 import { ThemeToggle } from './ThemeToggle'
+import { SyncIndicator, SyncPrompts } from './SyncStatus'
+import { useSyncAttention } from '@/features/impostazioni/account/syncPhase'
 import { useQuickAdd } from './QuickAdd'
 import { useExceededCaps } from '@/features/obiettivi/api'
 import type { SectionId } from './sections'
@@ -85,6 +87,7 @@ function Sidebar() {
       </nav>
       <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
         <SidebarLink section={sectionById('impostazioni')} />
+        <SyncIndicator onDark />
         <ThemeToggle onDark compact />
       </div>
     </aside>
@@ -98,6 +101,7 @@ function MobileNav() {
   const secondary = SECTIONS.filter((s) => !s.mobilePrimary)
   const moreActive = secondary.some((s) => isActive(s, pathname))
   const alerts = useSectionAlerts()
+  const syncAttention = useSyncAttention()
 
   return (
     <>
@@ -131,15 +135,16 @@ function MobileNav() {
         })}
         <button
           type="button"
-          aria-label="Altro"
+          aria-label={syncAttention ? 'Altro (avviso)' : 'Altro'}
           onClick={() => setMoreOpen(true)}
           className={cn(
-            'flex h-12 items-center justify-center gap-1.5 rounded-full transition-all',
+            'relative flex h-12 items-center justify-center gap-1.5 rounded-full transition-all',
             moreActive ? 'bg-on-strong px-3.5 text-surface-strong shadow-soft' : 'w-11 text-on-strong/70',
           )}
         >
           <LayoutGrid className="size-5" aria-hidden />
           {moreActive && <span className="text-xs font-semibold">Altro</span>}
+          {syncAttention && <AlertDot className="top-2 right-1.5" />}
         </button>
       </nav>
 
@@ -162,6 +167,7 @@ function MobileNav() {
             )
           })}
         </div>
+        <SyncIndicator className="mt-5" onNavigate={() => setMoreOpen(false)} />
         <div className="mt-5">
           <p className="mb-2 text-sm font-medium text-muted">Aspetto</p>
           <ThemeToggle />
@@ -188,6 +194,7 @@ export function AppShell() {
         </main>
       </div>
       <MobileNav />
+      <SyncPrompts />
       {/* "+" flottante su telefono */}
       <IconButton
         label="Aggiungi"

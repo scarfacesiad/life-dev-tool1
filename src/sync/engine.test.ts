@@ -199,8 +199,8 @@ describe('sync tra due dispositivi', () => {
     await pc.runs.add(run(4))
     await pc.engine.sync()
     await phone.engine.sync()
-    expect(await pc.engine.sync()).toEqual({ pulled: 0, pushed: 0 })
-    expect(await phone.engine.sync()).toEqual({ pulled: 0, pushed: 0 })
+    expect(await pc.engine.sync()).toMatchObject({ pulled: 0, pushed: 0 })
+    expect(await phone.engine.sync()).toMatchObject({ pulled: 0, pushed: 0 })
   })
 
   it('offline: le modifiche aspettano e partono al ritorno', async () => {
@@ -267,7 +267,7 @@ describe('sync tra due dispositivi', () => {
         greetingName: 'Hamza',
         dayEndHour: 5,
       })
-    expect(await pc.engine.sync()).toEqual({ pulled: 0, pushed: 0 })
+    expect(await pc.engine.sync()).toMatchObject({ pulled: 0, pushed: 0 })
   })
 
   it('il tema scelto su un dispositivo arriva all’altro', async () => {
@@ -317,6 +317,93 @@ describe('sync tra due dispositivi', () => {
       await phone.db.runs.update(r.id, { notes: 'x' })
     })
     expect((await phone.db.runs.get(r.id))?.updatedAt).toBe((await pc.db.runs.get(r.id))?.updatedAt)
+  })
+
+  it('il primo giro con un account è un "primo collegamento", i successivi no', async () => {
+    const s = fakeServer()
+    const pc = await device(s)
+    await pc.runs.add(run(3))
+    const first = await pc.engine.sync()
+    expect(first.firstLink).toBe(true)
+    expect(first.pushed).toBeGreaterThan(0)
+    await pc.runs.add(run(4))
+    const second = await pc.engine.sync()
+    expect(second).toMatchObject({ firstLink: false, pushed: 1 })
+    // il telefono che arriva dopo scarica i dati del PC
+    const phone = await device(s)
+    const linked = await phone.engine.sync()
+    expect(linked.firstLink).toBe(true)
+    expect(linked.pulled).toBeGreaterThanOrEqual(2)
+  })
+
+  it('riconosce le righe di Realtime che conosce già (appena inviate o scaricate)', async () => {
+    const s = fakeServer()
+    const pc = await device(s)
+    const phone = await device(s)
+    const r = await pc.runs.add(run(5))
+    await pc.engine.sync()
+    const row = s.rows.get(`runs/${r.id}`)!
+    expect(pc.engine.knows(row)).toBe(true)
+    expect(phone.engine.knows(row)).toBe(false)
+    await phone.engine.sync()
+    expect(phone.engine.knows(row)).toBe(true)
+    // una modifica fatta sul telefono è nuova per il PC
+    await phone.runs.update(r.id, { km: 6 })
+    await phone.engine.sync()
+    expect(pc.engine.knows(s.rows.get(`runs/${r.id}`)!)).toBe(false)
+    // eliminazioni
+    await removeRun(pc, r.id)
+    await pc.engine.sync()
+    expect(pc.engine.knows(s.rows.get(`runs/${r.id}`)!)).toBe(true)
+  })
+
+  it('toglie dal dispositivo le eliminazioni vecchie già inviate', async () => {
+    const s = fakeServer()
+    const pc = await device(s)
+    const old = new Date(Date.now() - 120 * 86_400_000).toISOString()
+    const recent = new Date(Date.now() - 86_400_000).toISOString()
+    await pc.db.tombstones.bulkPut([
+      { id: 'old', table: 'runs', deletedAt: old },
+      { id: 'recent', table: 'runs', deletedAt: recent },
+    ])
+    await pc.engine.sync()
+    // inviate entrambe al server; sul dispositivo resta solo la recente
+    expect(s.rows.get('runs/old')?.deleted).toBe(true)
+    expect(s.rows.get('runs/recent')?.deleted).toBe(true)
+    expect((await pc.db.tombstones.toArray()).map((t) => t.id)).toEqual(['recent'])
+    // un dispositivo nuovo la scarica e non la tiene (è già sul server); la recente sì
+    const phone = await device(s)
+    await phone.engine.sync()
+    expect((await phone.db.tombstones.toArray()).map((t) => t.id)).toEqual(['recent'])
+    expect(s.rows.get('runs/old')?.deleted).toBe(true)
+  })
+
+  it('invio fallito a metà giro: le righe vengono rimandate al giro dopo', async () => {
+    const s = fakeServer()
+    const pc = await device(s)
+    await pc.engine.sync()
+    const r = await pc.runs.add(run(7))
+    const upsert = s.remote.upsert
+    s.remote.upsert = async () => {
+      throw new Error('500')
+    }
+    await expect(pc.engine.sync()).rejects.toThrow('500')
+    expect(
+      pc.engine.knows({ tbl: 'runs', id: r.id, updated_at: r.updatedAt, deleted: false }),
+    ).toBe(false)
+    s.remote.upsert = upsert
+    await pc.engine.sync()
+    expect(s.live('runs').map((x) => x.id)).toContain(r.id)
+  })
+
+  it('senza invio riuscito le eliminazioni restano', async () => {
+    const s = fakeServer()
+    const pc = await device(s)
+    const old = new Date(Date.now() - 120 * 86_400_000).toISOString()
+    await pc.db.tombstones.put({ id: 'old', table: 'runs', deletedAt: old })
+    s.setOffline(true)
+    await expect(pc.engine.sync()).rejects.toThrow()
+    expect(await pc.db.tombstones.get('old')).toBeTruthy()
   })
 })
 

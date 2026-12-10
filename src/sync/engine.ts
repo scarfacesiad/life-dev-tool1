@@ -36,6 +36,8 @@ export interface Remote {
 
 export interface SyncCursor {
   userId: string
+  /** Email dell'account (per la domanda al cambio di account sullo stesso dispositivo). */
+  email?: string
   /** Ora (del dispositivo) dell'ultimo invio riuscito. */
   lastPushAt: string | null
   /** `synced_at` (del server) più recente già scaricato. */
@@ -55,6 +57,8 @@ export interface ThemeAdapter {
 export interface SyncResult {
   pulled: number
   pushed: number
+  /** Primo giro con questo account su questo dispositivo: i dati locali sono stati uniti. */
+  firstLink: boolean
 }
 
 export const THEME_TBL = 'theme'
@@ -62,6 +66,11 @@ export const THEME_TBL = 'theme'
 export const PAGE = 500
 /** Margine per non perdere righe salvate sul server "nello stesso istante" dell'ultimo download. */
 export const PULL_OVERLAP_MS = 60_000
+/**
+ * Le eliminazioni già inviate e più vecchie di così si tolgono dal dispositivo (sul server la riga
+ * `deleted` resta, quindi un dispositivo rimasto indietro le riceve comunque).
+ */
+export const TOMBSTONE_KEEP_MS = 90 * 86_400_000
 
 const ms = (iso: string | null | undefined) => {
   const t = iso ? Date.parse(iso) : NaN
@@ -75,11 +84,12 @@ export function createSyncEngine(opts: {
   db: UrLifeDB
   remote: Remote
   userId: string
+  email?: string
   cursors: CursorStore
   theme?: ThemeAdapter
   now?: () => number
 }) {
-  const { db, remote, userId, cursors, theme } = opts
+  const { db, remote, userId, email, cursors, theme } = opts
   const now = opts.now ?? Date.now
 
   /**
@@ -92,12 +102,14 @@ export function createSyncEngine(opts: {
   const syncedTables = () => db.tables.filter((t) => t.name !== 'tombstones')
   const tableByName = (name: string) => syncedTables().find((t) => t.name === name)
 
-  function loadCursor(): SyncCursor {
+  /** `fresh`: prima volta con questo account su questo dispositivo. */
+  function loadCursor(): { cursor: SyncCursor; fresh: boolean } {
     const c = cursors.load()
     // altro account sullo stesso dispositivo (o prima volta): si riparte da zero, cioè si
     // scarica tutto e si invia tutto (i dati vengono uniti, record per record)
-    if (!c || c.userId !== userId) return { userId, lastPushAt: null, lastPullAt: null }
-    return c
+    if (!c || c.userId !== userId)
+      return { cursor: { userId, email, lastPushAt: null, lastPullAt: null }, fresh: true }
+    return { cursor: email ? { ...c, email } : c, fresh: false }
   }
 
   // ---------- Download ----------
@@ -257,13 +269,45 @@ export function createSyncEngine(opts: {
         })
     }
 
-    for (let i = 0; i < rows.length; i += PAGE) await remote.upsert(rows.slice(i, i + PAGE))
+    for (let i = 0; i < rows.length; i += PAGE) {
+      const batch = rows.slice(i, i + PAGE)
+      // segnate prima di inviarle: l'eco di Realtime può arrivare prima della risposta del server
+      const before = batch.map((r) => {
+        const key = k(r.deleted ? `-${r.tbl}` : r.tbl, r.id)
+        const prev = inSync.get(key)
+        inSync.set(key, ms(r.updated_at))
+        return [key, prev] as const
+      })
+      try {
+        await remote.upsert(batch)
+      } catch (e) {
+        for (const [key, prev] of before)
+          if (prev === undefined) inSync.delete(key)
+          else inSync.set(key, prev)
+        throw e
+      }
+    }
 
-    for (const r of rows) inSync.set(k(r.deleted ? `-${r.tbl}` : r.tbl, r.id), ms(r.updated_at))
     // piccolo margine all'indietro: una scrittura iniziata prima del giro ma salvata durante la
     // lettura non va persa (al massimo viene rimandata una volta, senza effetti)
     cursor.lastPushAt = iso(startedAt - 5_000)
     return rows.length
+  }
+
+  /** Toglie le eliminazioni vecchie già inviate (non servono più a questo dispositivo). */
+  async function pruneTombstones(cursor: SyncCursor) {
+    if (!cursor.lastPushAt) return
+    const cutoff = iso(Math.min(ms(cursor.lastPushAt), now() - TOMBSTONE_KEEP_MS))
+    await db.tombstones.where('deletedAt').below(cutoff).delete()
+  }
+
+  /**
+   * La riga (arrivata da Supabase Realtime) è una versione che questo dispositivo ha già: appena
+   * inviata da qui o già scaricata. Serve a non fare un giro inutile dopo ogni invio.
+   */
+  function knows(row: Pick<RemoteRow, 'tbl' | 'id' | 'updated_at' | 'deleted'>): boolean {
+    const at = inSync.get(k(row.deleted ? `-${row.tbl}` : row.tbl, row.id))
+    return at !== undefined && at === ms(row.updated_at)
   }
 
   // ---------- Giro completo ----------
@@ -278,16 +322,21 @@ export function createSyncEngine(opts: {
       return running
     }
     running = (async () => {
-      let total: SyncResult = { pulled: 0, pushed: 0 }
+      let total: SyncResult = { pulled: 0, pushed: 0, firstLink: false }
       try {
         do {
           again = false
-          const cursor = loadCursor()
+          const { cursor, fresh: firstLink } = loadCursor()
           const pulled = await pull(cursor)
           cursors.save(cursor) // il download è già applicato: non va rifatto se l'invio fallisce
           const pushed = await push(cursor)
           cursors.save(cursor)
-          total = { pulled: total.pulled + pulled, pushed: total.pushed + pushed }
+          await pruneTombstones(cursor)
+          total = {
+            pulled: total.pulled + pulled,
+            pushed: total.pushed + pushed,
+            firstLink: total.firstLink || firstLink,
+          }
         } while (again)
         return total
       } finally {
@@ -297,7 +346,7 @@ export function createSyncEngine(opts: {
     return running
   }
 
-  return { sync, userId }
+  return { sync, knows, userId }
 }
 
 export type SyncEngine = ReturnType<typeof createSyncEngine>

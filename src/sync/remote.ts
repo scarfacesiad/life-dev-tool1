@@ -55,11 +55,12 @@ export const localCursorStore: CursorStore = {
 
 /**
  * Dopo un import o "cancella tutto": la prossima sync riconfronta tutto (scarica e invia ogni
- * record; per ognuno resta la versione più recente).
+ * record; per ognuno resta la versione più recente). Si ricorda di quale account erano i dati.
  */
 export function forgetSyncProgress() {
   try {
-    localStorage.removeItem(CURSOR_KEY)
+    const c = localCursorStore.load()
+    if (c) localCursorStore.save({ ...c, lastPushAt: null, lastPullAt: null })
   } catch {
     // localStorage non disponibile: niente da fare
   }

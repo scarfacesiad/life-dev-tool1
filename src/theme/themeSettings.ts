@@ -132,3 +132,13 @@ export function applyRemoteTheme(value: unknown, updatedAt: string) {
   localStorage.setItem(UPDATED_KEY, updatedAt)
   window.dispatchEvent(new Event(THEME_REMOTE_EVENT))
 }
+
+/**
+ * Torna al tema predefinito "mai scelto" (data 2000-01-01): al prossimo giro di sync vince quello
+ * dell'account. Usato quando si cancellano da questo dispositivo i dati di un altro account.
+ */
+export function resetThemeToFactory() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_THEME_SETTINGS))
+  localStorage.setItem(UPDATED_KEY, NEVER)
+  window.dispatchEvent(new Event(THEME_REMOTE_EVENT))
+}

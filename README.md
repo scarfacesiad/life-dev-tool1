@@ -161,20 +161,30 @@ legge e scrive solo le proprie righe.
 
 **Come funziona la sincronizzazione**
 - Si accede con lo stesso account su PC e telefono (Impostazioni → Account). Da lì in poi i dati si
-  allineano da soli: poco dopo ogni modifica, all'apertura dell'app, al ritorno online e ogni
-  minuto mentre è aperta. C'è anche **Sincronizza ora**.
+  allineano da soli: poco dopo ogni modifica, all'apertura dell'app e al ritorno online. C'è anche
+  **Sincronizza ora**.
+- **In tempo reale**: con l'app aperta su PC e telefono, quello che cambi su uno compare sull'altro
+  in un paio di secondi, senza ricaricare (Supabase Realtime; lo script SQL aggiunge già la tabella
+  a Realtime). Se Realtime non è raggiungibile l'app controlla comunque ogni minuto.
+- **Stato della sincronizzazione**: in basso nella barra laterale su PC e nel foglio **Altro** su
+  telefono (Sincronizzato / In attesa / Sincronizzo… / Offline / Errore); un tocco apre
+  Impostazioni → Account. Un pallino rosso segnala un errore o una scelta da fare.
 - Offline l'app funziona come sempre: le modifiche restano in coda e partono al ritorno della
   connessione.
 - Se lo stesso dato viene cambiato su due dispositivi, **vince la modifica più recente**. Le
   impostazioni si uniscono campo per campo (es. il nome cambiato sul PC e l'orario del check-in
   cambiato sul telefono restano entrambi). Sincronizzati anche tema e colori.
 - Al primo accesso i dati del dispositivo si uniscono a quelli online (le categorie, le domande e
-  le dipendenze di esempio hanno lo stesso codice su ogni dispositivo, quindi non si duplicano).
+  le dipendenze di esempio hanno lo stesso codice su ogni dispositivo, quindi non si duplicano): un
+  messaggio lo conferma. In pratica: accedi prima sul dispositivo con più dati (es. il PC), poi
+  sull'altro.
+- **Cambio di account sullo stesso dispositivo**: se sul dispositivo ci sono i dati di un altro
+  account, prima di sincronizzare UrLife chiede se **unirli** al nuovo account o **cancellarli** da
+  questo dispositivo (restano nell'altro account). Finché non scegli, non si sincronizza niente.
 - Con l'account attivo, **Importa backup** e **Cancella tutti i dati** valgono per tutti i
   dispositivi.
-- Ancora da fare (Blocco 26): indicatore dello stato nella barra laterale e aggiornamento
-  istantaneo tra due dispositivi aperti nello stesso momento (oggi arriva entro un minuto, o
-  subito con "Sincronizza ora").
+- Le eliminazioni già sincronizzate e più vecchie di 90 giorni si tolgono dal dispositivo (sul
+  server restano, così anche un dispositivo rimasto spento a lungo le riceve).
 
 **1. Crea il database dal progetto Vercel**
 1. Su Vercel apri il progetto di UrLife → **Storage** (o **Integrations → Marketplace**) →

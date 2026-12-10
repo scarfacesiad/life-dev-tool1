@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   Cloud,
+  CloudAlert,
   CloudOff,
   Eye,
   EyeOff,
@@ -22,8 +23,9 @@ import {
 import { formatDateTime } from '@/features/impostazioni/dati/format'
 import { cn } from '@/lib/cn'
 import { auth, useAuth, type AuthResult } from '@/sync/auth'
-import { syncNow, useSyncStatus, type SyncPhase } from '@/sync/manager'
-import type { Token } from '@/theme/tokens'
+import { syncNow, useSyncStatus } from '@/sync/manager'
+import { AccountChoice } from './AccountChoice'
+import { SYNC_PHASE as PHASE } from './syncPhase'
 import { MIN_PASSWORD } from '@/sync/authErrors'
 
 function SectionIcon({ children, token }: { children: React.ReactNode; token: string }) {
@@ -42,12 +44,15 @@ function SectionIcon({ children, token }: { children: React.ReactNode; token: st
 
 export function AccountTab() {
   const state = useAuth()
+  const sync = useSyncStatus()
   return (
     <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-2 lg:items-start">
       {state.status === 'unconfigured' ? (
         <NotConfiguredCard />
       ) : state.recovery && state.status === 'signedIn' ? (
         <NewPasswordCard />
+      ) : state.status === 'signedIn' && sync.phase === 'needsChoice' ? (
+        <ChoiceCard />
       ) : state.status === 'signedIn' ? (
         <SignedInCard email={state.user?.email ?? ''} />
       ) : (
@@ -216,25 +221,34 @@ function SignInCard({ loading }: { loading: boolean }) {
   )
 }
 
-const PHASE: Record<SyncPhase, { label: string; token: Token; text: string }> = {
-  off: { label: 'Connesso', token: 'success', text: 'Avvio della sincronizzazione…' },
-  pending: {
-    label: 'In attesa',
-    token: 'warning',
-    text: 'Ci sono modifiche da inviare: partono tra un attimo.',
-  },
-  syncing: { label: 'Sincronizzo…', token: 'accent', text: 'Sto allineando i dati…' },
-  synced: {
-    label: 'Sincronizzato',
-    token: 'success',
-    text: 'I dati di questo dispositivo sono allineati con quelli online.',
-  },
-  offline: {
-    label: 'Offline',
-    token: 'text-muted',
-    text: 'Sei offline: UrLife funziona lo stesso e le modifiche partono al ritorno della connessione.',
-  },
-  error: { label: 'Errore', token: 'danger', text: '' },
+function ChoiceCard() {
+  const toast = useToast()
+  return (
+    <Card>
+      <CardHeader
+        icon={
+          <SectionIcon token="warning">
+            <CloudAlert className="size-5" />
+          </SectionIcon>
+        }
+        title="Dati di un altro account"
+        subtitle="La sincronizzazione aspetta la tua scelta."
+      />
+      <AccountChoice />
+      <Button
+        className="mt-1"
+        variant="secondary"
+        block
+        icon={<LogOut className="size-4" />}
+        onClick={async () => {
+          const r = await auth.signOut()
+          if (r.ok) toast.show('Sei uscito dall’account', { kind: 'info' })
+        }}
+      >
+        Esci senza scegliere
+      </Button>
+    </Card>
+  )
 }
 
 function SignedInCard({ email }: { email: string }) {
@@ -294,7 +308,10 @@ function SignedInCard({ email }: { email: string }) {
       </p>
       <p className="mt-3 text-sm text-muted">
         Usa lo stesso account sul telefono e sul PC: le modifiche passano da sole tra i dispositivi,
-        anche quelle fatte offline (partono appena torna la connessione).
+        anche quelle fatte offline (partono appena torna la connessione).{' '}
+        {sync.live
+          ? 'Con l’app aperta su entrambi, quello che cambi su uno compare sull’altro in un paio di secondi.'
+          : 'Con l’app aperta su entrambi, quello che cambi su uno compare sull’altro entro un minuto.'}
       </p>
       <Button
         className="mt-5"

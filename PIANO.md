@@ -1,7 +1,7 @@
 # UrLife — Piano a blocchi
 
 > Riferimenti: `PROMPT-APP.md` (prompt + regole di lavoro), `DECISIONI.md` (risposte alle domande), `handoff.md` (stato e prossimi passi).
-> **Stato:** piano originale (00–23) completato. In corso l'estensione **account e sincronizzazione** (Blocchi 24–27, approvata con le risposte consigliate).
+> **Stato:** piano originale (00–23) completato. Estensione **account e sincronizzazione** (Blocchi 24–26) completata; resta il Blocco 27 facoltativo.
 > Ogni blocco: compila (`npm run build` senza errori), test passano (`npm test`), verificato nel browser, commit "Blocco XX — titolo", push.
 
 ## Checklist
@@ -32,7 +32,7 @@
 - [x] Blocco 23 — PWA, notifiche, README e deploy
 - [x] Blocco 24 — Account e database online
 - [x] Blocco 25 — Sincronizzazione
-- [ ] Blocco 26 — Primo collegamento e stato
+- [x] Blocco 26 — Primo collegamento e stato
 - [ ] (Facoltativo) Blocco 27 — Web Push affidabile (anche iPhone)
 
 ---
@@ -221,7 +221,7 @@ Approvata dall'utente ("procedi") con le risposte consigliate di `handoff.md` §
 - Primo accesso su un dispositivo con dati: unione (il PC carica tutto, il telefono unisce); cambio di account sullo stesso dispositivo gestito con una domanda.
 - Indicatore "Sincronizzato / In attesa / Offline" (sidebar e Impostazioni → Account), "Sincronizza ora".
 - Aggiornamento quasi in tempo reale tra dispositivi aperti (Supabase Realtime); README aggiornato.
-- **Finito quando:** apro l'app su PC e telefono, modifico su uno e l'altro si aggiorna da solo.
+- **Finito quando:** apro l'app su PC e telefono, modifico su uno e l'altro si aggiorna da solo. ✔ verificato con due browser, Supabase (REST + Realtime) simulato: la to-do del PC compare sul telefono in ~2,3 s senza ricaricare, tema idem; domanda al cambio di account ("Unisci" / "Cancella da qui", "Decidi dopo"), messaggio al primo collegamento, indicatore in sidebar e in "Altro".
 
 ### (Facoltativo) Blocco 27 — Web Push affidabile
 - Notifica del check-in anche ad app chiusa su iPhone e PC, con un server (Supabase Edge Function + cron).
