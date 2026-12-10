@@ -152,16 +152,28 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 | `saveMoneyGoal` di tipo `Goal \| void` (errore TS nei test) | `return repos.goals.update(...)` restituisce void | Ramo di aggiornamento che restituisce `{...existing, targetValue}` |
 | Script Playwright: SegmentedControl non trovato come bottone | Usa `role="tab"` | `getByRole('tab', { name })`; nel form spesa va scelta anche la categoria |
 | `git commit --amend` + force push negato dall'ambiente | Policy: niente riscrittura della storia | Fare sempre commit di correzione normali, **mai amend/force push** |
+| TS2783 "'value' is specified more than once" (CheckinFlow) | `{ value: null, ...all[id], ...patch }` con `all[id]` sempre definito nel tipo | `{ ...(all[id] ?? { value: null }), ...patch }` |
+| Auto-avanzamento del check-in che salvava risposte vecchie | Il `setTimeout` usava `answers` della closure prima del tap | Salvataggio automatico separato (effetto con debounce 400 ms + salvataggio alla chiusura); il timer cambia solo lo step |
+| Card "Il check-in di ieri…" schiacciata su telefono | Icona, testo e pulsante sulla stessa riga flex-wrap | Colonna su telefono (`flex-col sm:flex-row`), pulsante sotto; card spostata in cima |
+| Script Playwright: il modal del check-in copriva la pagina ("intercepts pointer events") | Con DB nuovo prima delle 12:00 (o dopo le 21:00) il promemoria si apre davvero | Negli script cliccare "Più tardi" se presente (`.catch(() => {})`) |
+| Screenshot di prova finiti nel commit (Blocchi 12 e 13) | Script Playwright lanciati con cwd = repo | Script e screenshot nella scratchpad; `/*.png` in `.gitignore`; commit di rimozione (niente amend) |
+| Colori delle linee del check-in bocciati dal validatore dataviz | Petrolio/blu troppo vicini, viola scuro fuori banda in dark | Palette `--ul-series-1..5` in `index.css` validata in chiaro e scuro |
+| Linea del grafico check-in che scendeva sotto 1 | Interpolazione `monotone` che "sfora" | `type="linear"` |
+| Intestazione della heatmap a capo male su telefono | `MonthNavigator` nell'`action` di `CardHeader` | Navigatore su una riga propria sotto il titolo |
+| Lint "Existing memoization could not be preserved" (CalendarioPage) | `useMemo` con dipendenze che il React Compiler non può garantire | Calcolo diretto senza `useMemo` (memoizza già il compilatore) |
+| Evento notturno ripetuto il giorno dopo in Mese/Programma | Filtro "tocca il giorno" anche per gli eventi con orario | `listedOn`: con orario solo nel giorno di inizio |
+| Playwright `uncheck()` fallisce sulle categorie del calendario | Checkbox controllata che cambia solo dopo la scrittura in Dexie (asincrona) | Nei test usare `click()` e poi controllare `isChecked()` dopo un attimo |
 
 ## 5. Stato attuale
 
-- Working tree **pulito**, tutto committato e pushato. Nessun file a metà.
+- Working tree **pulito**, tutto committato e pushato (ultimo blocco: 14). Nessun file a metà.
 - Nessun bug aperto noto.
 - Il bundle JS supera 500 kB (avviso di Vite, non un errore): da valutare il code-splitting per sezione nel Blocco 23.
 - Cose rimandate di proposito, da fare nei blocchi già previsti:
-  - le 7 voci del foglio "+" sono placeholder (→ Blocco 20);
-  - "Pianifica" to-do → calendario: il campo `Todo.eventId` esiste già (→ Blocco 15);
-  - l'orario della notifica del check-in, `dayEndHour` e il nome del saluto sono in `settings` ma non ancora modificabili da UI (→ Blocco 22);
+  - le 7 voci del foglio "+" sono placeholder (→ Blocco 20); la Home è provvisoria (titolo + banner check-in) (→ Blocco 20, che deve mostrare anche gli eventi di oggi);
+  - calendario: niente trascinamenti, popover rapido, ricorrenze né "Pianifica" dalle to-do (→ Blocco 15); il campo `Todo.eventId` esiste già;
+  - l'orario del check-in, le domande del check-in (aggiungi/togli/riordina/tipo), `dayEndHour` e il nome del saluto sono in DB ma non ancora modificabili da UI (→ Blocco 22);
+  - notifiche locali del check-in (Notification API + service worker) → Blocco 23; oggi c'è solo il fallback in app (modal + banner);
   - la cartella `dev-dist` è ignorata da git (servirà per la PWA).
 
 ## 6. Prossimi passi
