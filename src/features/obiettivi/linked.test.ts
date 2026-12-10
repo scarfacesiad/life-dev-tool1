@@ -1,13 +1,22 @@
 import { db } from '@/db/db'
 import { repos } from '@/db/repo'
 import type { Goal } from '@/db/types'
-import { closeMonthlyPeriods, loadLinkedData, newlyExceededCaps, saveMoneyGoal } from './api'
+import {
+  closeMonthlyPeriods,
+  loadFitnessData,
+  loadLinkedData,
+  newlyExceededCaps,
+  saveGoal,
+  saveMoneyGoal,
+} from './api'
+import { setSetting } from '@/db/settings'
 import {
   capExceeded,
   capTone,
   hydrateGoals,
   linkedValue,
   monthsToClose,
+  NO_FITNESS,
   periodAchieved,
   type LinkedData,
 } from './linked'
@@ -24,6 +33,7 @@ const data: LinkedData = {
   income: 75000,
   expense: 12000,
   sleepAvgHours: { 7: 7.254, 30: null },
+  fitness: NO_FITNESS,
 }
 
 const linked = (p: Partial<Goal>): Goal => ({
@@ -162,4 +172,111 @@ test('avviso tetto: una sola volta per mese, di nuovo se torna sotto e risupera'
   expect((await newlyExceededCaps([over], '2026-12')).map((g) => g.id)).toEqual(['c'])
   // nuovo mese: nuovo avviso
   expect((await newlyExceededCaps([over], '2027-01')).map((g) => g.id)).toEqual(['c'])
+})
+
+describe('fonti Fitness', () => {
+  const set = (name: string, kg: number | null, done = true) => ({
+    exerciseId: name,
+    exerciseName: name,
+    setIndex: 0,
+    reps: 8,
+    weightKg: kg,
+    done,
+  })
+  const session = (day: string, sets: ReturnType<typeof set>[], ended = true) =>
+    repos.workoutSessions.add({
+      day,
+      planId: null,
+      dayId: null,
+      name: 'A',
+      startedAt: `${day}T18:00:00.000Z`,
+      endedAt: ended ? `${day}T19:00:00.000Z` : null,
+      sets,
+      eventId: null,
+    })
+  const food = (day: string, kcal: number) =>
+    repos.foodLogs.add({
+      day,
+      meal: 'pranzo',
+      foodId: null,
+      name: 'x',
+      quantity: 1,
+      unit: 'portion',
+      kcal,
+      protein: 0,
+      carbs: 0,
+      fat: 0,
+    })
+
+  test('pesate, calorie, allenamenti, carichi e corse letti dal DB', async () => {
+    // oggi = giovedì 10/12/2026, settimana dal lunedì 07/12
+    await repos.weights.add({ day: '2026-12-09', at: '2026-12-09T07:00:00.000Z', kg: 82.4 })
+    await repos.weights.add({ day: '2026-12-10', at: '2026-12-10T07:00:00.000Z', kg: 82.1 })
+    await setSetting('nutrition', { age: 32, sex: 'm', heightCm: 180, deficitKcal: 0 })
+    await food('2026-12-08', 1500) // entro
+    await food('2026-12-09', 9000) // oltre
+    await food('2026-12-02', 1500) // fuori dagli ultimi 7 conclusi
+    await food('2026-12-10', 1000) // oggi: non conta
+    await session('2026-12-08', [set('Panca piana', 80), set('Panca piana', 85, false)])
+    await session('2026-12-01', [set('panca  Piana', 82.5), set('Squat', 100)])
+    await session('2026-12-09', [set('Squat', 110)], false) // in corso: non conta
+    await repos.runs.add({ day: '2026-12-08', km: 5.2, durationSec: null, notes: '' })
+    await repos.runs.add({ day: '2026-12-02', km: 10.1, durationSec: null, notes: '' })
+    await repos.runs.add({ day: '2026-11-28', km: 12, durationSec: null, notes: '' })
+
+    const f = await loadFitnessData('2026-12-10')
+    expect(f.weightKg).toBe(82.1)
+    expect(f.caloriesDaysInTarget).toBe(1)
+    expect(f.workoutsThisWeek).toBe(1)
+    expect(f.exerciseLoads).toEqual({ 'panca piana': 82.5, squat: 100 })
+    expect(f.runKmWeek).toBe(5.2)
+    expect(f.runKmMonth).toBe(15.3)
+    expect(f.longestRunKm).toBe(12)
+
+    const d = { ...data, fitness: f }
+    expect(linkedValue({ source: 'fitness.exerciseLoad', exerciseName: 'Panca Piana' }, d)).toBe(
+      82.5,
+    )
+    expect(linkedValue({ source: 'fitness.exerciseLoad', exerciseName: 'Stacco' }, d)).toBeNull()
+    expect(linkedValue({ source: 'fitness.runKm', period: 'month' }, d)).toBe(15.3)
+    expect(linkedValue({ source: 'fitness.caloriesDaysInTarget', period: 'week' }, d)).toBe(1)
+  })
+
+  test('senza profilo calorico la fonte calorie non ha dati', async () => {
+    await food('2026-12-08', 1500)
+    expect((await loadFitnessData('2026-12-10')).caloriesDaysInTarget).toBeNull()
+  })
+
+  test('obiettivo di peso: parte dalla partenza salvata e scende verso il target', async () => {
+    const g = await saveGoal({
+      title: 'Arrivare a 78 kg',
+      why: '',
+      horizon: 'medium',
+      dueDate: null,
+      area: 'fitness',
+      progressType: 'linked',
+      steps: [],
+      startValue: 84,
+      currentValue: 99,
+      targetValue: 78,
+      unit: 'kg',
+      parentId: null,
+      link: { source: 'fitness.weight' },
+    })
+    expect(g.startValue).toBe(84)
+    expect(g.currentValue).toBeNull()
+    expect(g.recurrence).toBeNull()
+    const [h] = hydrateGoals([g], { ...data, fitness: { ...NO_FITNESS, weightKg: 82.5 } })
+    expect(h.startValue).toBe(84)
+    expect(h.currentValue).toBe(82.5)
+    expect(ownProgress(h)).toBeCloseTo(0.25)
+    expect(progressText(h, ownProgress(h))).toBe('82,5 / 78 kg')
+    // le fonti senza partenza contano da 0
+    const [r] = hydrateGoals(
+      [{ ...g, link: { source: 'fitness.longestRun' }, targetValue: 10, startValue: 5 }],
+      { ...data, fitness: { ...NO_FITNESS, longestRunKm: 7.5 } },
+    )
+    expect(r.startValue).toBe(0)
+    expect(ownProgress(r)).toBe(0.75)
+  })
 })

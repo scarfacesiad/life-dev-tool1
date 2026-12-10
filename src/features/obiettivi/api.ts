@@ -4,18 +4,26 @@ import { newId, nowIso } from '@/db/ids'
 import { repos, type NewRecord } from '@/db/repo'
 import { getSetting, setSetting } from '@/db/settings'
 import type { DayKey, Goal, GoalPeriod, GoalStatus, GoalStep, ID, MonthKey } from '@/db/types'
-import { addDaysKey, logicalDay, monthOfDay } from '@/lib/dates'
+import { addDaysKey, logicalDay, monthOfDay, weekStartKey } from '@/lib/dates'
 import { useToday } from '@/lib/useToday'
 import { durationMin } from '@/features/sonno/stats'
+import { computePlan } from '@/features/fitness/alimentazione/calc'
+import { daysInTarget } from '@/features/fitness/alimentazione/stats'
+import { isFinished, nameKey } from '@/features/fitness/scheda/stats'
+import { sumKm } from '@/features/fitness/corsa/stats'
 import {
   capExceeded,
   hydrateGoals,
   isCap,
+  isKnownSource,
   isMonthlyMoney,
   linkedValue,
   monthsToClose,
+  NO_FITNESS,
   periodAchieved,
   SOURCE_META,
+  sourcesOf,
+  type FitnessData,
   type LinkedData,
   type LinkedSource,
 } from './linked'
@@ -36,8 +44,56 @@ async function monthTotals(month: MonthKey) {
   return { income, expense }
 }
 
+/**
+ * Dati di Fitness per le fonti. Legge solo le tabelle delle fonti richieste (`need`), così
+ * gli obiettivi si ricalcolano quando cambiano pesate, sessioni, corse o diario.
+ */
+export async function loadFitnessData(
+  today: DayKey,
+  need: Set<string> = new Set(['fitness']),
+): Promise<FitnessData> {
+  const wants = (src: LinkedSource) => need.has('fitness') || need.has(src)
+  const out: FitnessData = { ...NO_FITNESS, exerciseLoads: {} }
+  if (wants('fitness.weight') || wants('fitness.caloriesDaysInTarget')) {
+    out.weightKg = (await db.weights.orderBy('at').last())?.kg ?? null
+  }
+  if (wants('fitness.caloriesDaysInTarget')) {
+    const settings = await getSetting('nutrition')
+    const plan = computePlan({ ...settings, weightKg: out.weightKg }, today)
+    if (plan) {
+      const from = addDaysKey(today, -7)
+      const to = addDaysKey(today, -1)
+      const logs = await db.foodLogs.where('day').between(from, to, true, true).toArray()
+      out.caloriesDaysInTarget = daysInTarget(logs, from, to, today, plan.target)
+    }
+  }
+  if (wants('fitness.workoutsPerWeek') || wants('fitness.exerciseLoad')) {
+    const sessions = (await db.workoutSessions.toArray()).filter(isFinished)
+    const week = weekStartKey(today)
+    out.workoutsThisWeek = sessions.filter((s) => s.day >= week && s.day <= today).length
+    for (const s of sessions)
+      for (const x of s.sets) {
+        if (!x.done || x.weightKg == null) continue
+        const key = nameKey(x.exerciseName)
+        out.exerciseLoads[key] = Math.max(out.exerciseLoads[key] ?? 0, x.weightKg)
+      }
+  }
+  if (wants('fitness.runKm') || wants('fitness.longestRun')) {
+    const runs = (await db.runs.toArray()).filter((r) => r.day <= today)
+    const week = weekStartKey(today)
+    const month = `${monthOfDay(today)}-01`
+    out.runKmWeek = sumKm(runs.filter((r) => r.day >= week))
+    out.runKmMonth = sumKm(runs.filter((r) => r.day >= month))
+    out.longestRunKm = runs.length ? Math.max(...runs.map((r) => r.km)) : null
+  }
+  return out
+}
+
 /** Legge dal DB i dati che servono alle fonti degli obiettivi collegati. */
-export async function loadLinkedData(today: DayKey): Promise<LinkedData> {
+export async function loadLinkedData(
+  today: DayKey,
+  need: Set<string> = new Set(['fitness']),
+): Promise<LinkedData> {
   const month = monthOfDay(today)
   const { income, expense } = await monthTotals(month)
   const longest = Math.max(...SLEEP_WINDOWS)
@@ -53,7 +109,10 @@ export async function loadLinkedData(today: DayKey): Promise<LinkedData> {
       ? inWindow.reduce((s, n) => s + durationMin(n), 0) / inWindow.length / 60
       : null
   }
-  return { month, income, expense, sleepAvgHours }
+  const fitness = [...need].some((n) => n.startsWith('fitness'))
+    ? await loadFitnessData(today, need)
+    : NO_FITNESS
+  return { month, income, expense, sleepAvgHours, fitness }
 }
 
 const NO_GOALS: Goal[] = []
@@ -61,10 +120,10 @@ const NO_GOALS: Goal[] = []
 /** Come useGoals, ma `undefined` finché il DB non ha risposto. */
 export function useGoalsMaybe() {
   const today = useToday()
-  return useLiveMaybe(
-    async () => hydrateGoals(await db.goals.toArray(), await loadLinkedData(today)),
-    [today],
-  )
+  return useLiveMaybe(async () => {
+    const goals = await db.goals.toArray()
+    return hydrateGoals(goals, await loadLinkedData(today, sourcesOf(goals)))
+  }, [today])
 }
 
 /** Obiettivi con il valore dei collegati già calcolato (reattivo a movimenti e notti). */
@@ -113,16 +172,19 @@ export const newStep = (title: string): GoalStep => ({
 
 export async function saveGoal(input: GoalInput, existing?: Goal): Promise<Goal> {
   const linked = input.progressType === 'linked' && input.link
+  const meta = linked && isKnownSource(input.link!.source) ? SOURCE_META[input.link!.source] : null
   const data = {
     ...input,
     title: input.title.trim(),
     why: input.why.trim(),
     unit: input.unit.trim(),
     link: linked ? input.link : null,
-    // il valore dei collegati si calcola dalla fonte, non si salva
-    ...(linked ? { startValue: null, currentValue: null } : {}),
-    recurrence:
-      linked && SOURCE_META[input.link!.source as LinkedSource]?.monthly ? 'monthly' : null,
+    // il valore dei collegati si calcola dalla fonte, non si salva (resta solo la partenza
+    // per peso e carico)
+    ...(linked
+      ? { startValue: meta?.usesStart ? input.startValue : null, currentValue: null }
+      : {}),
+    recurrence: meta?.monthly ? 'monthly' : null,
   } satisfies Partial<Goal>
   if (existing) {
     await repos.goals.update(existing.id, data)
@@ -212,7 +274,8 @@ export async function closeMonthlyPeriods(today: DayKey) {
     )
     for (const month of monthsToClose(monthOfDay(logicalDay(g.createdAt)), current, recorded)) {
       const t = await monthTotals(month)
-      const value = linkedValue(g.link, { month, ...t, sleepAvgHours: {} }) ?? 0
+      const value =
+        linkedValue(g.link, { month, ...t, sleepAvgHours: {}, fitness: NO_FITNESS }) ?? 0
       await repos.goalPeriods.add({
         goalId: g.id,
         period: month,

@@ -1,10 +1,10 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Scale } from 'lucide-react'
-import { EmptyState, SegmentedControl } from '@/components/ui'
+import { SegmentedControl } from '@/components/ui'
 import { PageHeader } from '@/app/PageHeader'
 import { AlimentazioneTab } from './alimentazione/AlimentazioneTab'
 import { CorsaTab } from './corsa/CorsaTab'
+import { PesoTab } from './peso/PesoTab'
 import { SchedaTab } from './scheda/SchedaTab'
 import { WorkoutMode } from './scheda/WorkoutMode'
 
@@ -16,17 +16,6 @@ const TABS: Array<{ value: Tab; label: string }> = [
   { value: 'alimentazione', label: 'Alimentazione' },
   { value: 'peso', label: 'Peso' },
 ]
-
-const SOON: Record<
-  Exclude<Tab, 'scheda' | 'corsa' | 'alimentazione'>,
-  { icon: React.ReactNode; title: string; text: string }
-> = {
-  peso: {
-    icon: <Scale className="size-7" />,
-    title: 'Peso e obiettivi in arrivo',
-    text: 'Grafico del peso con obiettivo e media mobile, obiettivi fitness.',
-  },
-}
 
 export default function FitnessPage() {
   const [params, setParams] = useSearchParams()
@@ -61,7 +50,7 @@ export default function FitnessPage() {
       ) : tab === 'alimentazione' ? (
         <AlimentazioneTab />
       ) : (
-        <EmptyState icon={SOON[tab].icon} title={SOON[tab].title} description={SOON[tab].text} />
+        <PesoTab />
       )}
       {sessionId && <WorkoutMode sessionId={sessionId} onClose={closeSession} />}
     </>

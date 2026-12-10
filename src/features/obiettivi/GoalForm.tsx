@@ -20,12 +20,25 @@ import { tokenVar } from '@/theme/tokens'
 import { activeLinked, newStep, saveGoal } from './api'
 import { AREA_META, AREAS, canBeParent, HORIZON_META, HORIZONS } from './stats'
 import { isKnownSource, LINKED_SOURCES, linkFor, SOURCE_META, type LinkedSource } from './linked'
+import { useLatestWeight } from '@/features/fitness/alimentazione/api'
+import { useSessions } from '@/features/fitness/scheda/api'
+import { loggedExercises, loadProgression, nameKey } from '@/features/fitness/scheda/stats'
 
 export interface GoalFormState {
   goal?: Goal
   parentId?: string
   horizon?: GoalHorizon
+  /** Preimpostazioni per un nuovo obiettivo (es. dalla tab Fitness → Peso). */
+  area?: GoalArea
+  source?: LinkedSource
 }
+
+/** Gruppi di fonti nel form, nell'ordine delle sezioni. */
+const SOURCE_GROUPS: Array<{ area: GoalArea; label: string }> = [
+  { area: 'money', label: 'Money' },
+  { area: 'sonno', label: 'Sonno' },
+  { area: 'fitness', label: 'Fitness' },
+]
 
 export function GoalForm({
   state,
@@ -103,16 +116,38 @@ function Body({
   const toast = useToast()
   const parentPreset = state.parentId ? goals.find((g) => g.id === state.parentId) : undefined
 
-  const [title, setTitle] = useState(goal?.title ?? '')
+  const [title, setTitle] = useState(
+    goal?.title ?? (state.source ? SOURCE_META[state.source].defaultTitle : ''),
+  )
   const [why, setWhy] = useState(goal?.why ?? '')
   const [horizon, setHorizon] = useState<GoalHorizon>(goal?.horizon ?? state.horizon ?? 'short')
   const [dueDate, setDueDate] = useState<DayKey | null>(goal?.dueDate ?? null)
-  const [area, setArea] = useState<GoalArea>(goal?.area ?? parentPreset?.area ?? 'personale')
-  const [type, setType] = useState<GoalProgressType>(goal?.progressType ?? 'checklist')
+  const [area, setArea] = useState<GoalArea>(
+    goal?.area ?? state.area ?? parentPreset?.area ?? 'personale',
+  )
+  const [type, setType] = useState<GoalProgressType>(
+    goal?.progressType ?? (state.source ? 'linked' : 'checklist'),
+  )
   const initialSource = goal?.link && isKnownSource(goal.link.source) ? goal.link.source : null
-  const [source, setSource] = useState<LinkedSource>(initialSource ?? 'money.income.month')
+  const [source, setSource] = useState<LinkedSource>(
+    initialSource ??
+      state.source ??
+      (state.area === 'fitness' ? 'fitness.weight' : 'money.income.month'),
+  )
   const [sleepDays, setSleepDays] = useState(
     goal?.link?.source === 'sleep.avgHours' ? goal.link.days : 7,
+  )
+  const [runPeriod, setRunPeriod] = useState<'week' | 'month'>(
+    goal?.link?.source === 'fitness.runKm' ? goal.link.period : 'week',
+  )
+  const [exercise, setExercise] = useState(
+    goal?.link?.source === 'fitness.exerciseLoad' ? goal.link.exerciseName : '',
+  )
+  const latestWeight = useLatestWeight()
+  const sessions = useSessions()
+  const exercises = useMemo(
+    () => loggedExercises(sessions).sort((a, b) => b.last.localeCompare(a.last)),
+    [sessions],
   )
   const [steps, setSteps] = useState<GoalStep[]>(goal?.steps ?? [])
   const [newStepText, setNewStepText] = useState('')
@@ -135,6 +170,18 @@ function Body({
   )
   const validParent = parentId && parentOptions.some((p) => p.id === parentId) ? parentId : null
   const kids = goal ? goals.filter((g) => g.parentId === goal.id) : []
+  const meta = SOURCE_META[source]
+
+  /** Valore di oggi della fonte, per proporre la partenza (peso, carico). */
+  const startNow: number | null =
+    source === 'fitness.weight'
+      ? (latestWeight?.kg ?? null)
+      : source === 'fitness.exerciseLoad' && exercise.trim()
+        ? (loadProgression(sessions, nameKey(exercise)).reduce<number | null>(
+            (m, p) => (m == null || p.kg > m ? p.kg : m),
+            null,
+          ) ?? null)
+        : null
 
   const addStep = () => {
     const t = newStepText.trim()
@@ -165,12 +212,32 @@ function Body({
     if (type === 'linked') {
       const t = parseDecimal(target)
       if (t == null || t <= 0) return setError('Inserisci il valore target.')
-      const dup = SOURCE_META[source].monthly ? activeLinked(goals, source) : undefined
+      if (meta.integer && !Number.isInteger(t))
+        return setError('Il target deve essere un numero intero.')
+      if (source === 'fitness.caloriesDaysInTarget' && t > 7)
+        return setError('Al massimo 7 giorni su 7.')
+      if (source === 'fitness.weight' && (t < 30 || t > 300))
+        return setError('Controlla il peso da raggiungere (in kg, es. 75).')
+      if (source === 'fitness.exerciseLoad' && !exercise.trim())
+        return setError('Scegli o scrivi l’esercizio.')
+      const dup = meta.monthly ? activeLinked(goals, source) : undefined
       if (dup && dup.id !== goal?.id)
         return setError(
-          `Esiste già un obiettivo attivo "${SOURCE_META[source].label}" ("${dup.title}"): modifica quello.`,
+          `Esiste già un obiettivo attivo "${meta.label}" ("${dup.title}"): modifica quello.`,
         )
-      numeric = { startValue: null, currentValue: null, targetValue: t }
+      let s: number | null = null
+      if (meta.usesStart) {
+        s = parseDecimal(start) ?? startNow
+        if (s == null)
+          return setError(
+            source === 'fitness.weight'
+              ? 'Inserisci il peso di partenza (o registra una pesata nella tab Peso).'
+              : 'Inserisci il carico di partenza.',
+          )
+        if (s === t)
+          return setError('Partenza e target coincidono: l’obiettivo sarebbe già raggiunto.')
+      }
+      numeric = { startValue: s, currentValue: null, targetValue: t }
     }
     const pending = newStepText.trim() ? [...steps, newStep(newStepText.trim())] : steps
     const saved = await saveGoal(
@@ -183,9 +250,12 @@ function Body({
         progressType: type,
         steps: pending,
         ...numeric,
-        unit: type === 'numeric' ? unit : type === 'linked' ? SOURCE_META[source].unit : '',
+        unit: type === 'numeric' ? unit : type === 'linked' ? meta.unit : '',
         parentId: validParent,
-        link: type === 'linked' ? linkFor(source, sleepDays) : null,
+        link:
+          type === 'linked'
+            ? linkFor(source, { days: sleepDays, period: runPeriod, exerciseName: exercise })
+            : null,
       },
       goal,
     )
@@ -316,33 +386,37 @@ function Body({
 
       {type === 'linked' ? (
         <div className="grid gap-3">
-          <fieldset>
+          <fieldset className="grid gap-2">
             <legend className="mb-1.5 text-sm font-medium text-muted">Dati letti da</legend>
-            <div className="flex flex-wrap gap-2">
-              {LINKED_SOURCES.map((src) => (
-                <button
-                  key={src}
-                  type="button"
-                  aria-pressed={source === src}
-                  onClick={() => {
-                    setSource(src)
-                    setError(null)
-                    setArea(SOURCE_META[src].area)
-                    const auto = LINKED_SOURCES.map((x) => SOURCE_META[x].defaultTitle)
-                    if (!title.trim() || auto.includes(title.trim()))
-                      setTitle(SOURCE_META[src].defaultTitle)
-                  }}
-                  className={cn(
-                    'min-h-10 rounded-full border px-4 text-sm font-medium transition',
-                    source === src
-                      ? 'border-surface-strong bg-surface-strong text-on-strong'
-                      : 'border-border',
-                  )}
-                >
-                  {SOURCE_META[src].label}
-                </button>
-              ))}
-            </div>
+            {SOURCE_GROUPS.map((grp) => (
+              <div key={grp.area} className="flex flex-wrap items-center gap-2">
+                <span className="w-16 shrink-0 text-xs font-medium text-muted">{grp.label}</span>
+                {LINKED_SOURCES.filter((src) => SOURCE_META[src].area === grp.area).map((src) => (
+                  <button
+                    key={src}
+                    type="button"
+                    aria-pressed={source === src}
+                    onClick={() => {
+                      setSource(src)
+                      setError(null)
+                      setArea(SOURCE_META[src].area)
+                      setStart('')
+                      const auto = LINKED_SOURCES.map((x) => SOURCE_META[x].defaultTitle)
+                      if (!title.trim() || auto.includes(title.trim()))
+                        setTitle(SOURCE_META[src].defaultTitle)
+                    }}
+                    className={cn(
+                      'min-h-10 rounded-full border px-4 text-sm font-medium transition',
+                      source === src
+                        ? 'border-surface-strong bg-surface-strong text-on-strong'
+                        : 'border-border',
+                    )}
+                  >
+                    {SOURCE_META[src].label}
+                  </button>
+                ))}
+              </div>
+            ))}
           </fieldset>
           {source === 'sleep.avgHours' && (
             <SegmentedControl<string>
@@ -356,22 +430,87 @@ function Body({
               ]}
             />
           )}
-          <TextField
-            label={SOURCE_META[source].targetLabel}
-            inputMode="decimal"
-            value={target}
-            placeholder={source === 'sleep.avgHours' ? '7,5' : '1.500'}
-            onChange={(e) => {
-              setTarget(e.target.value)
-              setError(null)
-            }}
-          />
+          {source === 'fitness.runKm' && (
+            <SegmentedControl<'week' | 'month'>
+              ariaLabel="Periodo dei km"
+              className="w-full sm:w-auto"
+              value={runPeriod}
+              onChange={setRunPeriod}
+              options={[
+                { value: 'week', label: 'Questa settimana' },
+                { value: 'month', label: 'Questo mese' },
+              ]}
+            />
+          )}
+          {source === 'fitness.exerciseLoad' && (
+            <div className="grid gap-2">
+              <TextField
+                label="Esercizio"
+                value={exercise}
+                placeholder="Es. Panca piana"
+                onChange={(e) => {
+                  setExercise(e.target.value)
+                  setError(null)
+                }}
+              />
+              {exercises.length > 0 && (
+                <div
+                  className="flex flex-wrap gap-1.5"
+                  role="group"
+                  aria-label="Esercizi registrati"
+                >
+                  {exercises.slice(0, 8).map((x) => (
+                    <button
+                      key={x.key}
+                      type="button"
+                      aria-pressed={nameKey(exercise) === x.key}
+                      onClick={() => {
+                        setExercise(x.name)
+                        setStart('')
+                        setError(null)
+                      }}
+                      className="min-h-9 rounded-full border border-border px-3 text-sm transition aria-pressed:border-surface-strong aria-pressed:bg-surface-strong aria-pressed:text-on-strong"
+                    >
+                      {x.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <div className={cn('grid gap-3', meta.usesStart && 'grid-cols-2')}>
+            {meta.usesStart && (
+              <TextField
+                label={source === 'fitness.weight' ? 'Peso di partenza (kg)' : 'Partenza (kg)'}
+                inputMode="decimal"
+                value={start}
+                placeholder={startNow != null ? formatNumber(startNow, 1) : '—'}
+                hint={startNow != null && !start ? 'Vuoto = il valore di oggi' : undefined}
+                onChange={(e) => {
+                  setStart(e.target.value)
+                  setError(null)
+                }}
+              />
+            )}
+            <TextField
+              label={meta.targetLabel}
+              inputMode={meta.integer ? 'numeric' : 'decimal'}
+              value={target}
+              placeholder={meta.placeholder}
+              onChange={(e) => {
+                setTarget(e.target.value)
+                setError(null)
+              }}
+            />
+          </div>
           <p className="text-xs text-muted">
             {SOURCE_META[source].monthly
               ? source === 'money.expense.cap.month'
                 ? 'Si rinnova ogni mese. La barra diventa gialla all’80% e rossa al 100%; al superamento ricevi un avviso. Lo vedi anche in Money.'
                 : 'Si rinnova ogni mese, con lo storico dei mesi raggiunti o mancati. Lo vedi anche in Money.'
-              : 'Il progresso si aggiorna da solo con i dati della sezione.'}
+              : source === 'fitness.weight'
+                ? 'Il progresso va dal peso di partenza al target (anche in salita) e si aggiorna a ogni pesata.'
+                : 'Il progresso si aggiorna da solo con i dati della sezione.'}
           </p>
         </div>
       ) : type === 'checklist' ? (

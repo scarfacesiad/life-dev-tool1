@@ -229,7 +229,9 @@ export function GoalDetail({
                     : goal.progressType === 'numeric'
                       ? 'valore attuale / target'
                       : goal.progressType === 'linked'
-                        ? 'valore attuale / target'
+                        ? linkMeta?.usesStart && goal.startValue != null
+                          ? `attuale / target · partenza ${withUnit(goal.startValue, goal.unit)}`
+                          : 'valore attuale / target'
                         : 'progresso'}
           </div>
           {goal.status === 'completed' && goal.completedAt ? (
