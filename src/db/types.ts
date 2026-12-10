@@ -335,6 +335,8 @@ export interface Food extends BaseRecord, Macros {
   favorite: boolean
   useCount: number
   lastUsedAt: ISODateTime | null
+  /** Ultima quantità usata (g o porzioni), proposta al prossimo inserimento. Non indicizzato. */
+  lastQuantity?: number | null
 }
 
 export interface FoodLog extends BaseRecord, Macros {

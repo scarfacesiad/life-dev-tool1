@@ -1,8 +1,9 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Apple, Scale } from 'lucide-react'
+import { Scale } from 'lucide-react'
 import { EmptyState, SegmentedControl } from '@/components/ui'
 import { PageHeader } from '@/app/PageHeader'
+import { AlimentazioneTab } from './alimentazione/AlimentazioneTab'
 import { CorsaTab } from './corsa/CorsaTab'
 import { SchedaTab } from './scheda/SchedaTab'
 import { WorkoutMode } from './scheda/WorkoutMode'
@@ -17,14 +18,9 @@ const TABS: Array<{ value: Tab; label: string }> = [
 ]
 
 const SOON: Record<
-  Exclude<Tab, 'scheda' | 'corsa'>,
+  Exclude<Tab, 'scheda' | 'corsa' | 'alimentazione'>,
   { icon: React.ReactNode; title: string; text: string }
 > = {
-  alimentazione: {
-    icon: <Apple className="size-7" />,
-    title: 'Alimentazione in arrivo',
-    text: 'Fabbisogno calorico, diario dei pasti e alimenti salvati.',
-  },
   peso: {
     icon: <Scale className="size-7" />,
     title: 'Peso e obiettivi in arrivo',
@@ -62,6 +58,8 @@ export default function FitnessPage() {
         <SchedaTab onOpenSession={openSession} />
       ) : tab === 'corsa' ? (
         <CorsaTab />
+      ) : tab === 'alimentazione' ? (
+        <AlimentazioneTab />
       ) : (
         <EmptyState icon={SOON[tab].icon} title={SOON[tab].title} description={SOON[tab].text} />
       )}
