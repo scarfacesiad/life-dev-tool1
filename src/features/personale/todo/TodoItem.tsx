@@ -1,11 +1,19 @@
 import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowRight, Check, GripVertical, Pencil, Repeat, Trash2 } from 'lucide-react'
+import {
+  ArrowRight,
+  CalendarClock,
+  Check,
+  GripVertical,
+  Pencil,
+  Repeat,
+  Trash2,
+} from 'lucide-react'
 import { Menu, type MenuItem } from '@/components/ui'
-import type { Todo } from '@/db/types'
+import type { CalendarEvent, Todo } from '@/db/types'
 import { cn } from '@/lib/cn'
-import { formatDayShort } from '@/lib/dates'
+import { formatDayShort, formatTime, toDayKey } from '@/lib/dates'
 import { deleteTodo, renameTodo } from './api'
 
 export function TodoItem({
@@ -15,8 +23,11 @@ export function TodoItem({
   onToggle,
   onMove,
   extraMenu = [],
+  scheduled,
 }: {
   todo: Todo
+  /** Blocco nel calendario collegato. */
+  scheduled?: CalendarEvent
   isPast: boolean
   moveLabel: string
   onToggle: () => void
@@ -65,7 +76,9 @@ export function TodoItem({
         type="button"
         role="checkbox"
         aria-checked={done}
-        aria-label={done ? `Segna "${todo.title}" come da fare` : `Segna "${todo.title}" come fatta`}
+        aria-label={
+          done ? `Segna "${todo.title}" come da fare` : `Segna "${todo.title}" come fatta`
+        }
         disabled={moved}
         onClick={onToggle}
         className="flex size-11 shrink-0 items-center justify-center"
@@ -73,7 +86,11 @@ export function TodoItem({
         <span
           className={cn(
             'flex size-7 items-center justify-center rounded-full border-2 transition',
-            done ? 'border-success bg-success text-white' : missed ? 'border-danger' : 'border-border',
+            done
+              ? 'border-success bg-success text-white'
+              : missed
+                ? 'border-danger'
+                : 'border-border',
           )}
         >
           {done && <Check className="size-4" strokeWidth={3} />}
@@ -112,6 +129,14 @@ export function TodoItem({
               <Repeat className="size-3" aria-hidden /> ricorrente
             </span>
           )}
+          {scheduled && (
+            <span className="inline-flex items-center gap-1 text-calendario">
+              <CalendarClock className="size-3" aria-hidden />
+              {toDayKey(new Date(scheduled.start)) !== todo.day &&
+                `${formatDayShort(toDayKey(new Date(scheduled.start)))}, `}
+              {formatTime(scheduled.start)}–{formatTime(scheduled.end)}
+            </span>
+          )}
           {moved && todo.movedTo && <span>spostata a {formatDayShort(todo.movedTo)}</span>}
           {missed && <span className="text-danger">non completata</span>}
         </div>
@@ -120,10 +145,21 @@ export function TodoItem({
       {!moved && (
         <Menu
           items={[
-            { label: 'Modifica', icon: <Pencil className="size-4" />, onSelect: () => setEditing(true) },
-            ...(done ? [] : [{ label: moveLabel, icon: <ArrowRight className="size-4" />, onSelect: onMove }]),
+            {
+              label: 'Modifica',
+              icon: <Pencil className="size-4" />,
+              onSelect: () => setEditing(true),
+            },
+            ...(done
+              ? []
+              : [{ label: moveLabel, icon: <ArrowRight className="size-4" />, onSelect: onMove }]),
             ...extraMenu,
-            { label: 'Elimina', icon: <Trash2 className="size-4" />, onSelect: () => deleteTodo(todo), danger: true },
+            {
+              label: 'Elimina',
+              icon: <Trash2 className="size-4" />,
+              onSelect: () => deleteTodo(todo),
+              danger: true,
+            },
           ]}
         />
       )}

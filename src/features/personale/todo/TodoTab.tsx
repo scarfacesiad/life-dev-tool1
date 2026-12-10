@@ -9,12 +9,31 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core'
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
-import { ArrowRight, Flame, ListChecks, Plus, Repeat, Sparkles } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import {
+  ArrowRight,
+  CalendarDays,
+  CalendarPlus,
+  CalendarX2,
+  Flame,
+  ListChecks,
+  Plus,
+  Repeat,
+  Sparkles,
+} from 'lucide-react'
 import { Button, Card, DayNavigator, EmptyState, ProgressBar, Stat } from '@/components/ui'
-import type { DayKey, Todo } from '@/db/types'
-import { addDaysKey, diffDays, formatDayShort } from '@/lib/dates'
+import { db } from '@/db/db'
+import { useLive } from '@/db/hooks'
+import type { CalendarEvent, DayKey, Todo } from '@/db/types'
+import { unscheduleTodo } from '@/features/calendario/api'
+import { addDaysKey, diffDays, formatDayShort, toDayKey } from '@/lib/dates'
 import { fireConfetti } from '@/lib/confetti'
 import { formatNumber } from '@/lib/numbers'
 import { useToday } from '@/lib/useToday'
@@ -31,12 +50,19 @@ import {
   useTodoHistory,
   useTodos,
 } from './api'
+import { PlanSheet } from './PlanSheet'
 import { RecurrenceSheet } from './RecurrenceSheet'
 import { TodoItem } from './TodoItem'
 
+const toCalendarDay = (e: CalendarEvent) => toDayKey(new Date(e.start))
+
 function moveLabelFor(target: DayKey, today: DayKey) {
   const d = diffDays(target, today)
-  return d === 0 ? 'Sposta a oggi' : d === 1 ? 'Sposta a domani' : `Sposta a ${formatDayShort(target)}`
+  return d === 0
+    ? 'Sposta a oggi'
+    : d === 1
+      ? 'Sposta a domani'
+      : `Sposta a ${formatDayShort(target)}`
 }
 
 export function TodoTab() {
@@ -47,6 +73,19 @@ export function TodoTab() {
   const history = useTodoHistory()
   const [newTitle, setNewTitle] = useState('')
   const [recOpen, setRecOpen] = useState(false)
+  const [planning, setPlanning] = useState<Todo | null>(null)
+  const navigate = useNavigate()
+  const todoIds = todos.map((t) => t.id).join(',')
+  const blocks = useLive(
+    async () => {
+      const list = todoIds
+        ? await db.events.where('todoId').anyOf(todoIds.split(',')).toArray()
+        : []
+      return new Map(list.map((e) => [e.todoId as string, e]))
+    },
+    [todoIds],
+    new Map<string, CalendarEvent>(),
+  )
 
   const isPast = day < today
   const target = moveTarget(day, today)
@@ -99,7 +138,12 @@ export function TodoTab() {
       <div className="min-w-0">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <DayNavigator day={day} today={today} onChange={setDay} />
-          <Button size="sm" variant="secondary" icon={<Repeat className="size-4" />} onClick={() => setRecOpen(true)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<Repeat className="size-4" />}
+            onClick={() => setRecOpen(true)}
+          >
             Ricorrenti
           </Button>
         </div>
@@ -132,7 +176,11 @@ export function TodoTab() {
         {yesterdayOpen.length > 0 && (
           <Card variant="solid" className="mb-4 flex flex-wrap items-center gap-3 p-4">
             <p className="flex-1 text-sm">
-              Ieri {yesterdayOpen.length === 1 ? 'è rimasta 1 to-do' : `sono rimaste ${yesterdayOpen.length} to-do`} non completate.
+              Ieri{' '}
+              {yesterdayOpen.length === 1
+                ? 'è rimasta 1 to-do'
+                : `sono rimaste ${yesterdayOpen.length} to-do`}{' '}
+              non completate.
             </p>
             <Button
               size="sm"
@@ -167,12 +215,19 @@ export function TodoTab() {
               icon={<ListChecks className="size-7" />}
               title={isPast ? 'Niente da mostrare' : 'Nessuna to-do'}
               description={
-                isPast ? 'In questo giorno non avevi to-do.' : 'Aggiungi la prima qui sotto. Puoi preparare quelle di domani già stasera.'
+                isPast
+                  ? 'In questo giorno non avevi to-do.'
+                  : 'Aggiungi la prima qui sotto. Puoi preparare quelle di domani già stasera.'
               }
             />
           </Card>
         ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} modifiers={[restrictToVerticalAxis]}>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={onDragEnd}
+            modifiers={[restrictToVerticalAxis]}
+          >
             <SortableContext items={todos.map((t) => t.id)} strategy={verticalListSortingStrategy}>
               <ul className="grid gap-2">
                 {todos.map((t) => (
@@ -183,6 +238,33 @@ export function TodoTab() {
                     moveLabel={moveLabel}
                     onToggle={() => onToggle(t)}
                     onMove={() => moveTodo(t, target)}
+                    scheduled={blocks.get(t.id)}
+                    extraMenu={
+                      blocks.get(t.id)
+                        ? [
+                            {
+                              label: 'Vedi nel calendario',
+                              icon: <CalendarDays className="size-4" />,
+                              onSelect: () =>
+                                navigate(`/calendario?v=day&d=${toCalendarDay(blocks.get(t.id)!)}`),
+                            },
+                            {
+                              label: 'Togli dal calendario',
+                              icon: <CalendarX2 className="size-4" />,
+                              onSelect: () =>
+                                void unscheduleTodo({ id: t.id, eventId: blocks.get(t.id)!.id }),
+                            },
+                          ]
+                        : t.status === 'open' && !isPast
+                          ? [
+                              {
+                                label: 'Pianifica',
+                                icon: <CalendarPlus className="size-4" />,
+                                onSelect: () => setPlanning(t),
+                              },
+                            ]
+                          : []
+                    }
                   />
                 ))}
               </ul>
@@ -195,10 +277,20 @@ export function TodoTab() {
             aria-label="Nuova to-do"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
-            placeholder={day === addDaysKey(today, 1) ? 'Aggiungi una to-do per domani…' : 'Aggiungi una to-do…'}
+            placeholder={
+              day === addDaysKey(today, 1)
+                ? 'Aggiungi una to-do per domani…'
+                : 'Aggiungi una to-do…'
+            }
             className="min-h-12 min-w-0 flex-1 rounded-full border border-border bg-surface px-5 outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
-          <Button type="submit" size="lg" icon={<Plus className="size-5" />} disabled={!newTitle.trim()} aria-label="Aggiungi to-do">
+          <Button
+            type="submit"
+            size="lg"
+            icon={<Plus className="size-5" />}
+            disabled={!newTitle.trim()}
+            aria-label="Aggiungi to-do"
+          >
             <span className="hidden sm:inline">Aggiungi</span>
           </Button>
         </form>
@@ -230,6 +322,7 @@ export function TodoTab() {
         </Card>
       </aside>
 
+      <PlanSheet todo={planning} onClose={() => setPlanning(null)} />
       <RecurrenceSheet open={recOpen} onClose={() => setRecOpen(false)} today={today} />
     </div>
   )

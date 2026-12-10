@@ -9,6 +9,7 @@ import {
   toDayKey,
   weekStartKey,
 } from '@/lib/dates'
+import { expandSeries } from './recurrence'
 
 export type CalendarView = 'day' | '3days' | 'week' | 'month' | 'agenda'
 
@@ -90,12 +91,15 @@ export function daysRangeIso(days: DayKey[]) {
   }
 }
 
-/** Una occorrenza da disegnare (per ora 1:1 con gli eventi; le ricorrenze arrivano nel Blocco 15). */
+/** Una occorrenza da disegnare: un evento singolo, un'eccezione o una ripetizione di una serie. */
 export interface Occurrence {
+  /** id + inizio (unico anche per le ripetizioni). */
   key: string
   event: CalendarEvent
   start: Date
   end: Date
+  /** Anteprima durante un trascinamento o per un evento non ancora salvato. */
+  ghost?: boolean
 }
 
 export function occurrencesInRange(
@@ -103,10 +107,18 @@ export function occurrencesInRange(
   fromIso: string,
   toIso: string,
 ): Occurrence[] {
-  return events
-    .filter((e) => !e.rrule && e.start < toIso && e.end > fromIso)
-    .map((e) => ({ key: e.id, event: e, start: new Date(e.start), end: new Date(e.end) }))
-    .sort((a, b) => a.start.getTime() - b.start.getTime() || b.end.getTime() - a.end.getTime())
+  const out: Occurrence[] = []
+  for (const e of events) {
+    if (e.rrule) {
+      for (const o of expandSeries(e, fromIso, toIso))
+        out.push({ key: `${e.id}@${o.start.toISOString()}`, event: e, start: o.start, end: o.end })
+    } else if (e.start < toIso && e.end > fromIso) {
+      out.push({ key: e.id, event: e, start: new Date(e.start), end: new Date(e.end) })
+    }
+  }
+  return out.sort(
+    (a, b) => a.start.getTime() - b.start.getTime() || b.end.getTime() - a.end.getTime(),
+  )
 }
 
 /** L'occorrenza tocca il giorno? (fine esclusa) */
@@ -236,4 +248,47 @@ export function listedOn(
   if (o.event.allDay) return touchesDay(o, day)
   const startDay = toDayKey(o.start)
   return startDay === day || (day === firstShown && startDay < day && touchesDay(o, day))
+}
+
+/** Occorrenza finta per le anteprime (nuovo evento, to-do trascinata). */
+export function ghostOccurrence(
+  key: string,
+  title: string,
+  start: Date,
+  end: Date,
+  categoryId: string | null = null,
+): Occurrence {
+  return {
+    key,
+    ghost: true,
+    start,
+    end,
+    event: {
+      id: key,
+      title,
+      start: start.toISOString(),
+      end: end.toISOString(),
+      allDay: false,
+      categoryId,
+      description: '',
+      rrule: null,
+      exdates: [],
+      seriesId: null,
+      originalStart: null,
+      todoId: null,
+      workoutSessionId: null,
+      createdAt: '',
+      updatedAt: '',
+    },
+  }
+}
+
+/** Tipo MIME del trascinamento di una to-do sulla griglia. */
+export const TODO_DRAG_TYPE = 'application/x-urlife-todo'
+
+/** Dove aprire il popover rapido: bordi della colonna del giorno e altezza del puntatore. */
+export interface Anchor {
+  left: number
+  right: number
+  y: number
 }
