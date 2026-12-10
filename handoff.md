@@ -1,7 +1,8 @@
 # UrLife — Handoff
 
 > Ultimo aggiornamento: dopo il **Blocco 23** (piano originale 00–23 **completo**), branch `claude/affectionate-ramanujan-y7uvdx`.
-> In discussione con l'utente: account + sincronizzazione PC/telefono (proposta Blocchi 24–26, **non ancora approvata**, vedi §6).
+> In discussione con l'utente: account + sincronizzazione PC/telefono (proposta Blocchi 24–26, vedi §6).
+> **Aggiornamento:** l'utente ha approvato ("procedi" = risposte consigliate, vedi `DECISIONI.md` 62–67) e il **Blocco 24 è fatto** (vedi `PIANO.md`). Prossimo: Blocco 25 — Sincronizzazione. Questo file va riscritto per intero al prossimo "HANDOFF".
 > Chi riparte: leggi questo file, poi `PIANO.md`, `DECISIONI.md` e `PROMPT-APP.md`.
 
 ---

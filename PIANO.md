@@ -1,7 +1,7 @@
 # UrLife — Piano a blocchi
 
 > Riferimenti: `PROMPT-APP.md` (prompt + regole di lavoro), `DECISIONI.md` (risposte alle domande), `handoff.md` (stato e prossimi passi).
-> **Stato:** tutti i blocchi (00–23) completati. Il piano è chiuso; eventuali migliorie vanno concordate (vedi "Idee future").
+> **Stato:** piano originale (00–23) completato. In corso l'estensione **account e sincronizzazione** (Blocchi 24–27, approvata con le risposte consigliate).
 > Ogni blocco: compila (`npm run build` senza errori), test passano (`npm test`), verificato nel browser, commit "Blocco XX — titolo", push.
 
 ## Checklist
@@ -30,6 +30,10 @@
 - [x] Blocco 21 — Impostazioni: aspetto e temi
 - [x] Blocco 22 — Impostazioni: gestione dati, categorie e backup
 - [x] Blocco 23 — PWA, notifiche, README e deploy
+- [x] Blocco 24 — Account e database online
+- [ ] Blocco 25 — Sincronizzazione
+- [ ] Blocco 26 — Primo collegamento e stato
+- [ ] (Facoltativo) Blocco 27 — Web Push affidabile (anche iPhone)
 
 ---
 
@@ -192,17 +196,32 @@
 - README in italiano: avvio locale, installazione come PWA, deploy gratuito su Vercel, limiti delle notifiche e cosa serve per Web Push.
 - **Finito quando:** Lighthouse segna l'app come installabile, funziona offline dopo il primo caricamento, build di produzione ok.
 
-## Proposta in attesa di ok (dopo il Blocco 23)
+## Estensione: account e sincronizzazione PC ↔ telefono (Blocchi 24–27)
 
-Account e sincronizzazione PC ↔ telefono con Supabase creato dal Marketplace di Vercel. **Non approvata**: prima servono le risposte alle domande in `handoff.md` §6.
+Approvata dall'utente ("procedi") con le risposte consigliate di `handoff.md` §6: Supabase creato dal Marketplace di Vercel (regione Europa), accesso con email + password, al primo collegamento il PC carica tutto e il telefono unisce, si sincronizzano anche tema e impostazioni, dati sul server solo col proprio account. L'app resta **offline-first**: IndexedDB è la fonte locale, le pagine non cambiano.
 
-- [ ] Blocco 24 — Account e database online (Supabase, tabelle con RLS, accesso email + password, "Esci")
-- [ ] Blocco 25 — Sincronizzazione (push/pull per `updatedAt`, tombstones, coda offline, test sui conflitti)
-- [ ] Blocco 26 — Primo collegamento e stato (unione dei dati dei due dispositivi, indicatore di sync, Realtime, README)
-- [ ] (Facoltativo) Blocco 27 — Web Push affidabile (anche iPhone)
+### Blocco 24 — Account e database online
+- `supabase/schema.sql`: **una tabella generica `records`** (`user_id`, `tbl`, `id`, `data` jsonb, `updated_at`, `deleted`, `synced_at`) invece di 25 tabelle tipizzate: aggiungere tabelle all'app non richiede di toccare il database. Row Level Security (ognuno solo le proprie righe), trigger "vince il più recente" (un aggiornamento con `updated_at` più vecchio viene ignorato) e `synced_at` deciso dal server, tabella aggiunta a Supabase Realtime. Rieseguibile.
+- Chiavi pubbliche da `VITE_SUPABASE_*` o dalle `NEXT_PUBLIC_SUPABASE_*` create da Vercel (`envPrefix`); senza chiavi l'app resta solo locale e la libreria Supabase non viene scaricata.
+- Impostazioni → **Account**: accedi / crea account (con conferma email), password dimenticata (link → nuova password), "Esci" (solo da questo dispositivo, anche offline; i dati locali restano). Card "Dove sono i tuoi dati".
+- README: passi per creare il database da Vercel, script SQL, URL di redirect, redeploy, `.env.local`.
+- **Finito quando:** con un Supabase (simulato nei test) creo l'account, accedo, ricarico e resto dentro, esco; senza chiavi la scheda spiega cosa fare; build e test ok.
+
+### Blocco 25 — Sincronizzazione
+- Push delle modifiche locali (record con `updatedAt` più recente dell'ultimo invio + tombstones) e pull delle novità per `synced_at` (con un piccolo margine), ultima modifica vince per record; coda offline e nuovo tentativo al ritorno online; settings e tema inclusi.
+- Le scritture che arrivano dal server non devono rigenerare un push (niente ping-pong).
+- Test sui conflitti (modifica vs modifica, modifica vs eliminazione, dispositivo rimasto offline).
+- **Finito quando:** due browser con lo stesso account vedono gli stessi dati dopo una sincronizzazione, anche dopo modifiche fatte offline.
+
+### Blocco 26 — Primo collegamento e stato
+- Primo accesso su un dispositivo con dati: unione (il PC carica tutto, il telefono unisce); cambio di account sullo stesso dispositivo gestito con una domanda.
+- Indicatore "Sincronizzato / In attesa / Offline" (sidebar e Impostazioni → Account), "Sincronizza ora".
+- Aggiornamento quasi in tempo reale tra dispositivi aperti (Supabase Realtime); README aggiornato.
+- **Finito quando:** apro l'app su PC e telefono, modifico su uno e l'altro si aggiorna da solo.
+
+### (Facoltativo) Blocco 27 — Web Push affidabile
+- Notifica del check-in anche ad app chiusa su iPhone e PC, con un server (Supabase Edge Function + cron).
 
 ## Idee future (fuori dal piano)
-- Sync con Supabase.
-- Web Push affidabile (server).
 - Import da Google Calendar.
 - Tetto spese per categoria.

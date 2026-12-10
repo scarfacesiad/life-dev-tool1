@@ -2,16 +2,18 @@ import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { SegmentedControl } from '@/components/ui'
 import { PageHeader } from '@/app/PageHeader'
+import { AccountTab } from './account/AccountTab'
 import { AspettoTab } from './aspetto/AspettoTab'
 import { CategorieTab } from './categorie/CategorieTab'
 import { CheckinTab } from './checkin/CheckinTab'
 import { DatiTab } from './dati/DatiTab'
 import { GeneraleTab } from './generale/GeneraleTab'
 
-type Tab = 'generale' | 'checkin' | 'categorie' | 'aspetto' | 'dati'
+type Tab = 'generale' | 'account' | 'checkin' | 'categorie' | 'aspetto' | 'dati'
 
 const TABS: { value: Tab; label: string; subtitle: string }[] = [
   { value: 'generale', label: 'Generale', subtitle: 'Saluto, giornata, sonno, calendario e app' },
+  { value: 'account', label: 'Account', subtitle: 'Accesso e dati su PC e telefono' },
   { value: 'checkin', label: 'Check-in', subtitle: 'Orario, notifica e domande del check-in' },
   {
     value: 'categorie',
@@ -47,6 +49,7 @@ export default function ImpostazioniPage() {
         />
       </div>
       {tab.value === 'generale' && <GeneraleTab />}
+      {tab.value === 'account' && <AccountTab />}
       {tab.value === 'checkin' && <CheckinTab />}
       {tab.value === 'categorie' && <CategorieTab />}
       {tab.value === 'aspetto' && <AspettoTab />}

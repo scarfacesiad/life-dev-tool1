@@ -12,6 +12,9 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  // chiavi pubbliche di Supabase: VITE_… in locale, NEXT_PUBLIC_SUPABASE_… create da Vercel
+  // collegando Supabase dal Marketplace (vedi src/sync/config.ts)
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_SUPABASE_'],
   plugins: [
     react(),
     tailwindcss(),
@@ -94,6 +97,12 @@ export default defineConfig({
               name: 'data',
               priority: 20,
               test: /node_modules[\\/](dexie|dexie-react-hooks|date-fns)[\\/]/,
+            },
+            {
+              // scaricato solo se il database online è configurato (src/sync/client.ts)
+              name: 'supabase',
+              priority: 25,
+              test: /node_modules[\\/](@supabase|tslib|iceberg-js)[\\/]/,
             },
             {
               name: 'charts',

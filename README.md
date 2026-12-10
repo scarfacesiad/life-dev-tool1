@@ -84,7 +84,8 @@ cache corretta per il service worker).
 **Dal sito (consigliato)**
 1. Vai su [vercel.com](https://vercel.com) e accedi con GitHub (piano Hobby, gratuito).
 2. **Add New… → Project** → scegli questo repository → **Deploy**. Vercel riconosce Vite da solo;
-   non servono variabili d'ambiente.
+   per l'app in locale non servono variabili d'ambiente (per account e sincronizzazione vedi
+   la sezione successiva).
 3. Ogni push sul branch principale pubblica una versione nuova; gli altri branch ottengono un
    indirizzo di anteprima.
 
@@ -151,6 +152,56 @@ Mancano:
 
 ---
 
+## Account e sincronizzazione (Supabase)
+
+Facoltativo: serve per usare **gli stessi dati su PC e telefono**. Senza, UrLife funziona solo in
+locale come prima. I dati restano sempre anche sul dispositivo (l'app funziona offline); il database
+online è [Supabase](https://supabase.com) (piano gratuito), protetto da regole per cui ogni account
+legge e scrive solo le proprie righe.
+
+> Stato: Blocco 24 = account (accesso, creazione, password dimenticata, "Esci"). La
+> sincronizzazione vera e propria dei dati arriva con i Blocchi 25–26.
+
+**1. Crea il database dal progetto Vercel**
+1. Su Vercel apri il progetto di UrLife → **Storage** (o **Integrations → Marketplace**) →
+   **Supabase** → **Create**. Piano **Free**, regione **Frankfurt (eu-central-1)**.
+2. Collegalo al progetto per tutti gli ambienti (Production, Preview, Development). Vercel aggiunge
+   da solo le variabili `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY`: UrLife le legge
+   così come sono (vedi `src/sync/config.ts`), non serve rinominarle.
+
+**2. Crea la tabella**
+1. Da Vercel → Storage → il database → **Open in Supabase**.
+2. **SQL Editor → New query**, incolla tutto il file [`supabase/schema.sql`](supabase/schema.sql) e
+   premi **Run**. Si può rieseguire senza perdere dati.
+
+**3. Indirizzi per le email (conferma account e nuova password)**
+- In Supabase → **Authentication → URL Configuration**:
+  - **Site URL**: l'indirizzo dell'app, es. `https://urlife.vercel.app`;
+  - **Redirect URLs**: aggiungi `https://urlife.vercel.app/**` (e `http://localhost:5173/**` se la
+    provi in locale).
+- La conferma dell'email è attiva di default (consigliato). Le email di Supabase gratuite sono
+  poche all'ora: se una non arriva, aspetta qualche minuto.
+
+**4. Pubblica di nuovo** — le variabili valgono solo per le build nuove: Vercel → **Deployments** →
+⋯ sull'ultima → **Redeploy**.
+
+**5. Crea il tuo account** — nell'app: **Impostazioni → Account → Crea account**, conferma l'email,
+poi **Accedi** sia sul PC sia sul telefono con la stessa email e password.
+Consigliato, dopo: Supabase → **Authentication → Sign In / Providers** → disattiva **Allow new users
+to sign up**, così nessun altro può creare account sul tuo database.
+
+**In locale** — crea `.env.local` (è già ignorato da git):
+
+```bash
+VITE_SUPABASE_URL=https://xxxxxxxx.supabase.co
+VITE_SUPABASE_ANON_KEY=la-anon-key-pubblica
+```
+
+Le chiavi `anon`/`publishable` sono pubbliche per progetto (finiscono nel codice dell'app): la
+sicurezza la danno le regole RLS dello script. **Non** usare mai la `service_role` key nell'app.
+
+---
+
 ## Dati, backup e privacy
 
 - Database locale `urlife` (IndexedDB, Dexie). Il tema scelto è in `localStorage`.
@@ -158,15 +209,16 @@ Mancano:
   anteprima e conferma). **Cancella tutti i dati** chiede una doppia conferma.
 - Svuotare i dati del sito dal browser, o disinstallare l'app, **cancella tutto**: tieni un backup
   recente.
-- Ogni record ha `updatedAt` e le eliminazioni lasciano una traccia (`tombstones`): il modello è già
-  pronto per una futura sincronizzazione (es. Supabase).
+- Ogni record ha `updatedAt` e le eliminazioni lasciano una traccia (`tombstones`): è la base della
+  sincronizzazione con Supabase (vedi sopra). Con l'account, la sessione è salvata in
+  `localStorage` (`urlife.auth`); la password non viene mai salvata dall'app.
 
 ---
 
 ## Tecnologie e struttura
 
 Vite + React + TypeScript, Tailwind CSS 4, Dexie (IndexedDB), Recharts, date-fns (locale `it`),
-@dnd-kit, vite-plugin-pwa (service worker con Workbox), Vitest.
+@dnd-kit, vite-plugin-pwa (service worker con Workbox), Supabase (account, facoltativo), Vitest.
 
 ```
 src/
@@ -177,7 +229,10 @@ src/
                 checkin, calendario, fitness, impostazioni
   lib/          date (giornata che finisce alle 04:00), soldi, numeri, utilità
   sw/           service worker (offline, notifiche, Web Push)
+  sync/         account Supabase (configurazione, accesso) e, dal Blocco 25, sincronizzazione
   theme/        colori (variabili CSS), temi, contrasto
+supabase/
+  schema.sql    tabella del database online + regole di sicurezza (da incollare in Supabase)
 ```
 
 Documenti del progetto: [`PROMPT-APP.md`](PROMPT-APP.md) (requisiti), [`DECISIONI.md`](DECISIONI.md)

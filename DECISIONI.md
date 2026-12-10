@@ -84,3 +84,11 @@
 59. Codice (variabili/tipi) in inglese; UI e commit in italiano.
 60. Prompt salvato in `PROMPT-APP.md` (con le regole di lavoro); `docs/` invariato.
 61. Branch di lavoro `claude/affectionate-ramanujan-y7uvdx`, un commit per blocco, push a fine blocco.
+
+## Account e sincronizzazione (dopo il Blocco 23, risposte consigliate accettate con "procedi")
+62. Database online: Supabase creato dal Marketplace di Vercel, piano gratuito, regione Europa (Frankfurt).
+63. Accesso con email + password (con conferma email); niente link magico (su iPhone si aprirebbe in Safari e non nella PWA).
+64. L'utente crea progetto Vercel + Supabase e incolla `supabase/schema.sql`; le chiavi pubbliche arrivano dalle variabili d'ambiente di Vercel.
+65. Primo collegamento con dati su entrambi i dispositivi: il PC carica tutto, il telefono unisce.
+66. Si sincronizzano anche tema e impostazioni.
+67. Ok che i dati stiano su Supabase (Europa), leggibili solo col proprio account; l'app resta offline-first e funziona anche senza account.
