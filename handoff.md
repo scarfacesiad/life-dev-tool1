@@ -246,7 +246,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 
 ## 5. Stato attuale
 
-- Working tree **pulito**, tutto committato e pushato: ultimo blocco 20 (commit "Blocco 20 — Home dashboard e inserimento rapido", che include anche questo file). Nessun file a metà, nessun server lasciato acceso.
+- Working tree **pulito**, tutto committato e pushato: ultimo blocco 20 (commit `f2d0b5c` "Blocco 20 — Home dashboard e inserimento rapido"), seguito dal commit "handoff" con questo file. Nessun file a metà, nessun server lasciato acceso.
 - Nessun bug aperto noto.
 - Il bundle JS supera 500 kB (avviso di Vite, non un errore): da valutare il code-splitting per sezione nel Blocco 23.
 - Cose rimandate di proposito, da fare nei blocchi già previsti:
@@ -255,16 +255,17 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
   - l'orario del check-in, le domande del check-in (aggiungi/togli/riordina/tipo), `dayEndHour` e il nome del saluto sono in DB ma non ancora modificabili da UI (→ Blocco 22);
   - notifiche locali del check-in (Notification API + service worker) → Blocco 23; oggi c'è solo il fallback in app (modal + banner);
   - la cartella `dev-dist` è ignorata da git (servirà per la PWA);
-  - Fitness, corsa: niente orario della corsa (solo il giorno); gli obiettivi di corsa si creano da Obiettivi o dalla tab Peso (fonti `fitness.runKm` e `fitness.longestRun`); km della settimana in Home (fatto nel Blocco 20, usare `useRuns` + `periodStats(runs, periodOf('week', today))`);
-  - Fitness, limiti voluti del Blocco 16: niente esercizi "extra" aggiunti durante l'allenamento (solo serie in più); niente modifica della data/ora di una sessione; il suono di fine recupero a schermo bloccato non è garantito (Web Audio + vibrazione, best effort); l'opzione "sessioni sempre nel calendario" esiste in DB ma non ha UI (→ Blocco 22); la card fitness in Home (fatto nel Blocco 20, usare `useSessions` + `workoutDayFor` + `isFinished`).
-  - Fitness, peso, limiti voluti del Blocco 19: zoom con pinch solo da trackpad/rotella su PC (su telefono frecce e selettore); niente composizione corporea ("composizione corporea a 1 anno" si fa con un obiettivo numerico/checklist); il peso obiettivo del grafico è quello del profilo, un obiettivo collegato "Peso" ha il suo target (possono differire); le fonti settimanali non hanno storico; card peso in Home (fatto nel Blocco 20: `useWeights` + `dailyWeights`, ultimo peso e `settings.nutrition.goalWeightKg`), voce "Peso" del foglio "+" (fatto nel Blocco 20: `WeightForm` è esportato, passargli `previousKg`).
-  - Fitness, alimentazione, limiti voluti del Blocco 18: niente database alimenti esterno (decisione 26); niente storico dei target (lo storico usa il target attuale); un alimento "per 100 g" si registra solo in grammi e uno "per porzione" solo in porzioni; i pasti ricorrenti non si rinominano né si modificano (si eliminano e si risalvano); il "Pasto" del foglio "+" (fatto nel Blocco 20: usare `mealForHour` di `alimentazione/stats.ts` per proporre il pasto); anello calorie in Home (fatto nel Blocco 20: `useNutritionPlan(today)` + `useDayLogs(today)` + `sumMacros`).
+  - Fitness, corsa: niente orario della corsa (solo il giorno); gli obiettivi di corsa si creano da Obiettivi o dalla tab Peso (fonti `fitness.runKm` e `fitness.longestRun`);
+  - Fitness, limiti voluti del Blocco 16: niente esercizi "extra" aggiunti durante l'allenamento (solo serie in più); niente modifica della data/ora di una sessione; il suono di fine recupero a schermo bloccato non è garantito (Web Audio + vibrazione, best effort); l'opzione "sessioni sempre nel calendario" esiste in DB ma non ha UI (→ Blocco 22).
+  - Fitness, peso, limiti voluti del Blocco 19: zoom con pinch solo da trackpad/rotella su PC (su telefono frecce e selettore); niente composizione corporea ("composizione corporea a 1 anno" si fa con un obiettivo numerico/checklist); il peso obiettivo del grafico è quello del profilo, un obiettivo collegato "Peso" ha il suo target (possono differire); le fonti settimanali non hanno storico.
+  - Fitness, alimentazione, limiti voluti del Blocco 18: niente database alimenti esterno (decisione 26); niente storico dei target (lo storico usa il target attuale); un alimento "per 100 g" si registra solo in grammi e uno "per porzione" solo in porzioni; i pasti ricorrenti non si rinominano né si modificano (si eliminano e si risalvano).
 
 ## 6. Prossimi passi
 
 **Prossimo: Blocco 21 — Impostazioni: aspetto e temi** (vedi `PIANO.md`, decisione 54, §11 del prompt)
 - Chiaro/Scuro/Auto; color picker per tutti i token (`theme/tokens.ts`, `TOKEN_LABELS`), separati per modalità (`urlife.theme.palettes.light/dark` esiste già in localStorage); colori per sezione e per categoria.
 - Temi predefiniti (UrLife, Notte, Petrolio, Monocromo, Salvia), temi personalizzati salvabili, export/import, ripristino default; anteprima live; avviso di contrasto basso (WCAG). Ricordarsi delle variabili `--ul-series-1..5` in `index.css` (grafici check-in/macro).
+- Dove mettere le mani: `theme/tokens.ts` (token e palette di default), `theme/themeSettings.ts` (`loadThemeSettings`, `applyTheme`, salvataggio in localStorage `urlife.theme`), `theme/ThemeProvider.tsx`, `app/ThemeToggle.tsx`; la pagina va in `features/impostazioni/` (oggi la rotta usa `SectionPlaceholder`, da collegare in `App.tsx` → `PAGES`). I colori delle categorie (Money, calendario) e delle dipendenze sono hex nel record, non token.
 - Finito quando: cambio l'accent e cambia ovunque (anche grafici), lo salvo come tema e resta dopo il ricaricamento.
 
 **Poi:**
