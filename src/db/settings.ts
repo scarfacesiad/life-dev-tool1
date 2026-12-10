@@ -80,3 +80,8 @@ export async function setSetting<K extends SettingKey>(key: K, patch: Partial<Se
 export function useSetting<K extends SettingKey>(key: K): SettingsMap[K] {
   return useLiveQuery(() => getSetting(key), [key]) ?? DEFAULT_SETTINGS[key]
 }
+
+/** Come useSetting ma `undefined` finché non è letto dal database (per inizializzare i campi). */
+export function useSettingMaybe<K extends SettingKey>(key: K): SettingsMap[K] | undefined {
+  return useLiveQuery(() => getSetting(key), [key])
+}

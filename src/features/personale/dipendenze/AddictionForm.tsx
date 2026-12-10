@@ -1,10 +1,28 @@
 import { useState } from 'react'
-import { Button, ColorPicker, SegmentedControl, Sheet, TextField } from '@/components/ui'
+import { Button, ColorPicker, SegmentedControl, Select, Sheet, TextField } from '@/components/ui'
 import type { Addiction, AddictionKind } from '@/db/types'
+import { useMoneyCategories } from '@/features/money/api'
 import { parseDecimal } from '@/lib/numbers'
 import { saveAddiction } from './api'
 
-const EMOJIS = ['🚬', '🌿', '📱', '🎮', '🍺', '🍷', '☕', '🍫', '🍔', '🥤', '💊', '🎰', '📺', '🛒', '🔞', '😴']
+const EMOJIS = [
+  '🚬',
+  '🌿',
+  '📱',
+  '🎮',
+  '🍺',
+  '🍷',
+  '☕',
+  '🍫',
+  '🍔',
+  '🥤',
+  '💊',
+  '🎰',
+  '📺',
+  '🛒',
+  '🔞',
+  '😴',
+]
 
 export function AddictionForm({
   open,
@@ -16,7 +34,11 @@ export function AddictionForm({
   addiction?: Addiction
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title={addiction ? 'Modifica dipendenza' : 'Nuova dipendenza'}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={addiction ? 'Modifica dipendenza' : 'Nuova dipendenza'}
+    >
       {open && <FormBody key={addiction?.id ?? 'new'} addiction={addiction} onDone={onClose} />}
     </Sheet>
   )
@@ -27,8 +49,14 @@ function FormBody({ addiction, onDone }: { addiction?: Addiction; onDone: () => 
   const [emoji, setEmoji] = useState(addiction?.emoji ?? '🚬')
   const [color, setColor] = useState(addiction?.color ?? '#E5603D')
   const [kind, setKind] = useState<AddictionKind>(addiction?.kind ?? 'count')
-  const [limit, setLimit] = useState(addiction?.dailyLimit != null ? String(addiction.dailyLimit) : '')
+  const [limit, setLimit] = useState(
+    addiction?.dailyLimit != null ? String(addiction.dailyLimit) : '',
+  )
+  const [spendCat, setSpendCat] = useState(addiction?.expenseCategoryId ?? '')
   const [error, setError] = useState<string | null>(null)
+  const expenseCats = useMoneyCategories().filter(
+    (c) => c.type === 'expense' && (!c.archived || c.id === spendCat),
+  )
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -36,7 +64,14 @@ function FormBody({ addiction, onDone }: { addiction?: Addiction; onDone: () => 
     const parsed = limit.trim() ? parseDecimal(limit) : null
     if (limit.trim() && (parsed == null || parsed <= 0)) return setError('Limite non valido')
     await saveAddiction(
-      { name: name.trim(), emoji, color, kind, dailyLimit: parsed != null ? Math.round(parsed) : null },
+      {
+        name: name.trim(),
+        emoji,
+        color,
+        kind,
+        dailyLimit: parsed != null ? Math.round(parsed) : null,
+        expenseCategoryId: spendCat || null,
+      },
       addiction,
     )
     onDone()
@@ -104,6 +139,19 @@ function FormBody({ addiction, onDone }: { addiction?: Addiction; onDone: () => 
         hint="La card diventa gialla dall'80% del limite e rossa quando lo superi."
         error={error && name.trim() ? error : undefined}
       />
+      <Select
+        label="Spesa collegata (facoltativa)"
+        value={spendCat}
+        onChange={(e) => setSpendCat(e.target.value)}
+        hint="La card mostra quanto hai speso nel mese in questa categoria di Money."
+      >
+        <option value="">Nessuna</option>
+        {expenseCats.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.emoji} {c.name}
+          </option>
+        ))}
+      </Select>
       <Button type="submit" block size="lg">
         {addiction ? 'Salva modifiche' : 'Aggiungi dipendenza'}
       </Button>

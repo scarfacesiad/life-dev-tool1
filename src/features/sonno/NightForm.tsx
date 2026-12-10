@@ -174,40 +174,49 @@ function Body({
 }
 
 export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const t = useSetting('sleep')
   return (
     <Sheet open={open} onClose={onClose} title="Obiettivi di sonno" size="sm">
       <div className="grid gap-5">
-        <div className="grid grid-cols-2 gap-3">
-          <TimeInput
-            label="A letto entro"
-            value={t.targetBedtime}
-            allowEmpty={false}
-            onChange={(v) => v && setSetting('sleep', { targetBedtime: v })}
-          />
-          <TimeInput
-            label="Sveglia alle"
-            value={t.targetWake}
-            allowEmpty={false}
-            onChange={(v) => v && setSetting('sleep', { targetWake: v })}
-          />
-        </div>
-        <div>
-          <p className="mb-1.5 text-sm font-medium text-muted">Ore di sonno per notte</p>
-          <NumberStepper
-            label="Ore di sonno"
-            value={t.targetHours}
-            min={4}
-            max={12}
-            step={0.5}
-            format={(n) => formatMinutes(n * 60)}
-            onChange={(v) => setSetting('sleep', { targetHours: v })}
-          />
-        </div>
+        <SleepTargetsFields />
         <Button onClick={onClose} block>
           Fatto
         </Button>
       </div>
     </Sheet>
+  )
+}
+
+/** Orari e ore di sonno obiettivo (salvati subito): usati nel foglio di Sonno e in Impostazioni. */
+export function SleepTargetsFields() {
+  const t = useSetting('sleep')
+  return (
+    <div className="grid gap-5">
+      <div className="grid grid-cols-2 gap-3">
+        <TimeInput
+          label="A letto entro"
+          value={t.targetBedtime}
+          allowEmpty={false}
+          onChange={(v) => v && setSetting('sleep', { targetBedtime: v })}
+        />
+        <TimeInput
+          label="Sveglia alle"
+          value={t.targetWake}
+          allowEmpty={false}
+          onChange={(v) => v && setSetting('sleep', { targetWake: v })}
+        />
+      </div>
+      <div>
+        <p className="mb-1.5 text-sm font-medium text-muted">Ore di sonno per notte</p>
+        <NumberStepper
+          label="Ore di sonno"
+          value={t.targetHours}
+          min={4}
+          max={12}
+          step={0.5}
+          format={(n) => formatMinutes(n * 60)}
+          onChange={(v) => setSetting('sleep', { targetHours: v })}
+        />
+      </div>
+    </div>
   )
 }

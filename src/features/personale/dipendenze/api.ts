@@ -44,7 +44,10 @@ export function useDayEvents(addictionId: ID | null, day: DayKey) {
   return useLive(
     async () => {
       if (!addictionId) return []
-      const list = await db.addictionEvents.where('[addictionId+day]').equals([addictionId, day]).toArray()
+      const list = await db.addictionEvents
+        .where('[addictionId+day]')
+        .equals([addictionId, day])
+        .toArray()
       return list.sort((a, b) => a.at.localeCompare(b.at))
     },
     [addictionId, day],
@@ -71,7 +74,10 @@ export async function addEvent(
 
 /** "–1": elimina l'ultimo evento del giorno. */
 export async function removeLastEvent(addictionId: ID, day: DayKey) {
-  const list = await db.addictionEvents.where('[addictionId+day]').equals([addictionId, day]).toArray()
+  const list = await db.addictionEvents
+    .where('[addictionId+day]')
+    .equals([addictionId, day])
+    .toArray()
   if (!list.length) return
   list.sort((a, b) => a.at.localeCompare(b.at))
   await repos.addictionEvents.remove(list[list.length - 1].id)
@@ -100,7 +106,8 @@ export async function stopTimer(addiction: Addiction) {
 }
 
 export async function saveAddiction(
-  data: Pick<Addiction, 'name' | 'emoji' | 'color' | 'kind' | 'dailyLimit'>,
+  data: Pick<Addiction, 'name' | 'emoji' | 'color' | 'kind' | 'dailyLimit'> &
+    Partial<Pick<Addiction, 'expenseCategoryId'>>,
   existing?: Addiction,
 ) {
   if (existing) {
@@ -113,7 +120,7 @@ export async function saveAddiction(
     order: (last?.order ?? -1) + 1,
     archived: false,
     timerStartedAt: null,
-    expenseCategoryId: null,
+    expenseCategoryId: data.expenseCategoryId ?? null,
   })
   return rec.id
 }
@@ -150,7 +157,9 @@ export function useMonthCategorySpend(categoryId: ID | null, month: string) {
     async () => {
       if (!categoryId) return 0
       const list = await db.transactions.where('categoryId').equals(categoryId).toArray()
-      return list.filter((t) => t.type === 'expense' && t.day.startsWith(month)).reduce((s, t) => s + t.amount, 0)
+      return list
+        .filter((t) => t.type === 'expense' && t.day.startsWith(month))
+        .reduce((s, t) => s + t.amount, 0)
     },
     [categoryId, month],
     0,

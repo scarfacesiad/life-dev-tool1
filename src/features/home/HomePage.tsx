@@ -7,6 +7,7 @@ import { useQuickAdd } from '@/app/QuickAdd'
 import { QUICK_ITEMS } from '@/app/quickItems'
 import { WeeklyBox } from '@/features/money/WeeklyBox'
 import { useCheckinReminderDay } from '@/features/checkin/useReminder'
+import { BackupBanner } from '@/features/impostazioni/dati/BackupBanner'
 import {
   AddictionsCard,
   CheckinCard,
@@ -71,6 +72,7 @@ export default function HomePage() {
       <div className="grid gap-4">
         <Greeting today={today} />
         {checkinDue && checkin}
+        <BackupBanner />
         <TodoCard today={today} />
         <QuickActions />
         <AddictionsCard today={today} />
@@ -94,6 +96,7 @@ export default function HomePage() {
           <QuickActions />
         </div>
         <div className="grid content-start gap-4 md:grid-cols-2 lg:grid-cols-1 lg:pt-16">
+          <BackupBanner />
           {checkin}
           <WeeklyBox navigable={false} stacked />
         </div>

@@ -129,7 +129,7 @@ export function Switch({
         onClick={() => onChange(!checked)}
         className={cn(
           'relative h-7 w-12 shrink-0 rounded-full transition',
-          checked ? 'bg-accent' : 'bg-surface-muted',
+          checked ? 'bg-accent' : 'bg-text/20',
         )}
       >
         <span
