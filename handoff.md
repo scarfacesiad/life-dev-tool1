@@ -240,7 +240,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 
 ## 5. Stato attuale
 
-- Working tree **pulito**, tutto committato e pushato (ultimo blocco: 19, commit "Blocco 19 — Fitness: peso e obiettivi fitness"). Nessun file a metà.
+- Working tree **pulito**, tutto committato e pushato: ultimo blocco 19 (commit `652a91e` "Blocco 19 — Fitness: peso e obiettivi fitness"), seguito dal commit "handoff" con questo file. Nessun file a metà, nessun server lasciato acceso.
 - Nessun bug aperto noto.
 - Il bundle JS supera 500 kB (avviso di Vite, non un errore): da valutare il code-splitting per sezione nel Blocco 23.
 - Cose rimandate di proposito, da fare nei blocchi già previsti:
