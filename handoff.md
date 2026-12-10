@@ -293,6 +293,9 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 - Code-splitting per sezione (bundle > 500 kB: `React.lazy` sulle pagine in `App.tsx`).
 - Controllo finale accessibilità (focus, contrasto, target ≥44px).
 - README in italiano: avvio locale, installazione come PWA, deploy gratuito su Vercel, limiti delle notifiche e cosa serve per Web Push.
+- Finito quando: l'app si installa sul telefono, funziona offline, la notifica del check-in arriva dove supportato, il README spiega tutto.
+
+**Dopo il 23:** il piano è completo (è l'ultimo blocco di `PIANO.md`). Eventuali migliorie possibili, da concordare con l'utente prima di farle: i limiti voluti elencati nella sezione 5 (es. trascinamento degli eventi "tutto il giorno", fine ripetizione nel form del calendario, riordino delle card in Home, sync con Supabase sfruttando `updatedAt` + `tombstones`).
 
 ## 7. Come avviare e testare
 
