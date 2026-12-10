@@ -82,22 +82,3 @@
 @utility animate-pop-in {
   animation: urlife-pop-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-
-/*
- * Colori delle serie nei grafici con più linee (ordine fisso, validato con lo script
- * della skill dataviz: chiaro su #FFFFFF, scuro su #141A2C). Non dipendono dal tema scelto.
- */
-:root {
-  --ul-series-1: #b456c9;
-  --ul-series-2: #f47230;
-  --ul-series-3: #00b894;
-  --ul-series-4: #257de0;
-  --ul-series-5: #ec4647;
-}
-.dark {
-  --ul-series-1: #b866d0;
-  --ul-series-2: #e76624;
-  --ul-series-3: #00a888;
-  --ul-series-4: #338ced;
-  --ul-series-5: #eb6263;
-}

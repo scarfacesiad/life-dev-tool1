@@ -19,6 +19,8 @@ interface ThemeContextValue {
   palette: Palette
   setMode: (mode: ModePreference) => void
   setSettings: (settings: ThemeSettings) => void
+  /** Aggiornamento funzionale (sicuro anche con molti cambi di colore di fila). */
+  update: (fn: (prev: ThemeSettings) => ThemeSettings) => void
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
@@ -40,21 +42,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     applyTheme(settings, mode)
+    saveThemeSettings(settings)
   }, [settings, mode])
 
-  const setSettings = useCallback((next: ThemeSettings) => {
-    setSettingsState(next)
-    saveThemeSettings(next)
-  }, [])
-
-  const setMode = useCallback(
-    (m: ModePreference) => setSettings({ ...settings, mode: m }),
-    [settings, setSettings],
+  const setSettings = useCallback((next: ThemeSettings) => setSettingsState(next), [])
+  const update = useCallback(
+    (fn: (prev: ThemeSettings) => ThemeSettings) => setSettingsState(fn),
+    [],
   )
+  const setMode = useCallback((m: ModePreference) => update((s) => ({ ...s, mode: m })), [update])
 
   const value = useMemo(
-    () => ({ settings, mode, palette, setMode, setSettings }),
-    [settings, mode, palette, setMode, setSettings],
+    () => ({ settings, mode, palette, setMode, setSettings, update }),
+    [settings, mode, palette, setMode, setSettings, update],
   )
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }

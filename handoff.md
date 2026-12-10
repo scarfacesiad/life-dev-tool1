@@ -1,6 +1,6 @@
 # UrLife — Handoff
 
-> Ultimo aggiornamento: handoff dopo il **Blocco 20**, branch `claude/affectionate-ramanujan-y7uvdx`.
+> Ultimo aggiornamento: dopo il **Blocco 21**, branch `claude/affectionate-ramanujan-y7uvdx`.
 > Chi riparte: leggi questo file, poi `PIANO.md`, `DECISIONI.md` e `PROMPT-APP.md`.
 
 ---
@@ -29,9 +29,11 @@ src/
                       sections.ts (elenco sezioni/icone/colori), PageHeader, QuickAdd (foglio "+"),
                       ThemeToggle, SettingsSync (applica dayEndHour), SectionPlaceholder;
                       AppShell mostra un pallino rosso su Money e Obiettivi se un tetto è superato
-  theme/              tokens.ts (DEFAULT_PALETTES chiaro/scuro, tokenVar, applyPalette),
-                      themeSettings.ts (load/save localStorage "urlife.theme", applyTheme),
-                      ThemeProvider.tsx (useTheme: mode light/dark/auto)
+  theme/              tokens.ts (DEFAULT_PALETTES chiaro/scuro, ALL_TOKENS, tokenVar, applyPalette),
+                      themeSettings.ts (load/save/sanitize localStorage "urlife.theme", applyTheme),
+                      themes.ts (PRESET_THEMES, applica/modifica/salva/rinomina/elimina, export/import
+                      file tema, + test), contrast.ts (contrasto WCAG, CONTRAST_CHECKS),
+                      ThemeProvider.tsx (useTheme: mode light/dark/auto, setSettings, update(fn))
   components/ui/      Card, CardHeader, Stat, Button, IconButton, QuickAction, SegmentedControl,
                       ProgressBar, ProgressRing, Badge, EmptyState, NumberStepper, Field (TextField,
                       TextArea, Select, Switch), Overlay (Sheet, ConfirmDialog), Toast (useToast),
@@ -106,7 +108,13 @@ src/
                       FitnessGoals (3 orizzonti filtrati per area Fitness, riusa GoalCard), api.ts (useWeights,
                       saveWeight, deleteWeight, restoreWeight), stats.ts (+ test: pesate per giorno, media mobile,
                       finestre e zoom, punti aggregati, gradiente, trend, arrivo stimato, statistiche)
-  features/impostazioni/  vuota (.gitkeep)
+  features/impostazioni/  ImpostazioniPage (per ora solo Aspetto), aspetto/AspettoTab (griglia: Modalità, Temi,
+                      anteprima + leggibilità sticky a destra su PC, Colori, Colori delle categorie), ThemeGallery
+                      (temi, salva/esporta/importa/ripristina, menu dei personalizzati), ColorEditor (gruppi
+                      richiudibili, riga = cerchio con color picker nativo + campo esadecimale + ripristina),
+                      ThemePreview (componenti veri con variabili CSS locali via paletteStyle), ContrastCard,
+                      CategoryColors (colore di categorie Money/calendario e dipendenze)
+  lib/download.ts     downloadJson (export temi, servirà al backup del Blocco 22)
   dev/UiShowcase.tsx  pagina interna /dev/ui con tutti i componenti
 ```
 
@@ -170,6 +178,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 - **Fitness, peso (Blocco 19):** tabella `weights` già esistente, nessuna nuova versione Dexie. **Una pesata per giorno: l'ultima per `at`** (`dailyWeights`); le altre restano nell'elenco come "non conta". Una nuova pesata ha `at` = giorno scelto + ora indicata (o l'ora attuale) con `dayTimeToDate`, così il giorno logico torna. Il **peso obiettivo** del grafico è `settings.nutrition.goalWeightKg` (lo stesso del profilo calorie; il foglio "Peso obiettivo" lo scrive insieme a `goalDate`), **non** il target di un obiettivo collegato. Asse X numerico in "giorni dal 1970" UTC (`dayNum`), così il tempo è proporzionale; in Settimane/Mesi il punto sta a metà periodo ed è la media delle pesate del periodo. Alla linea si passano anche il punto prima e dopo la finestra (`pointsInWindow().withEdges`) con `allowDataOverflow`, così entra ed esce dai bordi. **Colore**: `linearGradient` orizzontale `objectBoundingBox` con due stop per tratto (`segmentStops`); se la linea è piatta il gradiente non si disegnerebbe (riquadro alto 0) → colore grigio. Media mobile = media delle pesate negli ultimi 7 giorni di calendario (solo giorni pesati), sempre a risoluzione giornaliera. Dominio Y: pesate visibili + margine; il peso obiettivo entra solo se dista al massimo 2 volte l'escursione, altrimenti "fuori scala" in legenda. **Rotella**: listener `wheel` non passivo sul grafico, solo con `(pointer: fine)`, accumula ~60 di delta (×4 con ctrlKey = pinch del trackpad) e scorre `ZOOM_LADDER` (7→14→30→60→90 giorni → 13→26→52 settimane → 12→24→36 mesi → Tutto); lo scroll orizzontale passa. **Trend**: regressione lineare sulle pesate degli ultimi 28 giorni (servono ≥3 pesate su ≥7 giorni); arrivo = (obiettivo − ultimo peso) / pendenza, "non ti avvicini" se la pendenza va dall'altra parte o è < 50 g/settimana, "oltre 5 anni" se troppo lontano. Variazione a settimana nel periodo = (ultima − prima) / giorni × 7. Verde = in calo, rosso = in aumento ovunque (decisione 30), anche nelle statistiche.
 - **Obiettivi fitness (Blocco 19):** stessa entità `goals` con area Fitness; la tab Peso li filtra e riusa `GoalCard`, `GoalDetail` (con `?tab=peso&obiettivo=<id>`) e `GoalForm` (con `area`/`source` preimpostati: breve → allenamenti a settimana, medio/lungo → peso). `LinkedSource` ora è `GoalLink['source']` (tutte le 9 fonti). `SourceMeta` ha `usesStart` (peso, carico: la **partenza si salva** in `startValue` e il progresso va da lì al target, anche in discesa; vuota nel form = valore di oggi) e `integer` (giorni, allenamenti). Valori (`loadFitnessData`, legge solo le tabelle delle fonti usate dagli obiettivi esistenti, così `useGoals` resta reattivo a pesate/sessioni/corse/diario): peso = ultima pesata; giorni nelle calorie = giorni **conclusi** entro il target negli **ultimi 7 giorni (ieri e i 6 prima)**, null senza profilo; allenamenti = sessioni finite nella settimana lun–dom di oggi; carico = massimo kg di sempre sulle serie fatte dell'esercizio (per `nameKey`); km = settimana lun–dom o mese di calendario fino a oggi; corsa più lunga = di sempre. Le fonti "settimanali" non si rinnovano da sole (niente `recurrence`, niente storico): mostrano il periodo corrente e al 100% propongono il completamento.
 - **Home (Blocco 20):** logica pura in `features/home/stats.ts` (saluto, `todoHeadline` con l'articolo giusto "l'8%/l'80%", `urgentGoals` = attivi a breve termine con `sortGoals`, `moodWeek` = punteggio 1–10 della domanda "giornata" (o la prima numerica) sui check-in **completati** degli ultimi 7 giorni, `todayAgenda` = eventi che toccano il giorno di **calendario** reale divisi in tutto il giorno / passati / in corso / prossimi). Due alberi distinti per PC e telefono con `useMediaQuery(DESKTOP_QUERY)` (non CSS `order`), così l'ordine del telefono è esattamente la decisione 10. `useQuickAdd().open(kind?)`: senza argomento apre il foglio "+", con una voce apre direttamente il form (`QuickForm` in `features/home/QuickForms.tsx`, montato solo quando serve). Le voci sono in `app/quickItems.ts` (icone come componenti, per la regola react-refresh). Attenzione: `onClick={quickAdd.open}` passerebbe l'evento come voce → sempre `() => quickAdd.open()`. Le righe delle dipendenze (`AddictionRow`) sono condivise tra Home e foglio "+"; `cardToneStyle`, `formatElapsed`, `LIMIT_TONE_TOKEN` spostati in `dipendenze/format.ts`. `WeeklyBox` ha la prop `stacked` (voci una sotto l'altra nella colonna stretta). La card to-do chiama `ensureRecurringForDay(today)` come la pagina To-do. Il trattino di "to-do" nel titolo è non separabile (U+2011). Nei test `window.matchMedia` è finto (`test/setup.ts`, sempre layout telefono).
+- **Aspetto e temi (Blocco 21):** token aggiunti alla palette: `horizon-short/medium/long` (colori degli orizzonti, `HORIZON_META` ora li usa; default = valori di accent/warning/sonno) e `series-1..5` (spostati da `index.css` nella palette, quindi personalizzabili e per modalità). `ThemeSettings` in localStorage = `{mode, palettes:{light,dark} (solo differenze dal default UrLife), themeId, customThemes:[{id,name,palettes}]}`; il vecchio formato si legge con `sanitizeThemeSettings`. Il ThemeProvider salva da solo a ogni cambio (effect) e ha `update(fn)` per i cambi a raffica del color picker. Temi predefiniti (decisione 54) = differenze da UrLife solo su sfondi/testo/accent/orizzonte breve: sezioni e grafici restano quelli di UrLife. "Modificato" = la palette in uso differisce dal tema `themeId` (o il tema non esiste più). Applicare un tema, ripristinare, importare, eliminare un tema → toast con Annulla (rimette le impostazioni di prima). "Salva come tema" crea un personalizzato e lo rende attivo; nomi doppi diventano "Nome (2)". File tema: `{kind:'urlife-theme', version:1, name, palettes:{light,dark}}` con palette complete; l'import accetta colori parziali/una sola modalità e ignora token sconosciuti, poi aggiunge il tema ai personalizzati e lo applica. La pagina modifica la palette della modalità in uso, ma si può scegliere l'altra: l'anteprima è disegnata con quella palette (variabili `--ul-*` sullo `style` del riquadro + classe `dark`), l'app resta com'è. **Contrasto:** 7 coppie (`CONTRAST_CHECKS`): 4,5:1 per testo su sfondo/card/card incassata e su card scura; 3:1 per testo secondario, testo sui pulsanti principali e accent sulle card (il default ha 3,5:1 su accent: così non risulta mai "basso"); test che verifica che tutti i temi predefiniti passino. I colori di categorie e dipendenze restano hex nel record (uguali in chiaro e scuro); in Aspetto si cambia solo il colore, la gestione completa è nel Blocco 22. Il cerchio del menu nella sidebar resta bianco con icona `#2C2C2C` a prescindere dal tema (voluto).
 - **Grafici** (seguendo la skill dataviz): barre sottili con raggio 4 in alto, griglia orizzontale discreta, tooltip `TooltipBox`, linea del limite tratteggiata ed etichettata (le barre non vengono colorate per stato), `animationDuration` breve.
 - **Lint:** la regola react-refresh vuole che i file `.tsx` esportino solo componenti (le utilità vanno in `.ts`). La regola react-hooks del compilatore vieta `setState` dentro `useEffect` e l'accesso a oggetti che contengono ref durante il render (per `useSortable` destrutturare subito).
 
@@ -246,7 +255,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 
 ## 5. Stato attuale
 
-- Working tree **pulito**, tutto committato e pushato: ultimo blocco 20 (commit `f2d0b5c` "Blocco 20 — Home dashboard e inserimento rapido"), seguito dal commit "handoff" con questo file. Nessun file a metà, nessun server lasciato acceso.
+- Working tree **pulito**, tutto committato e pushato: ultimo blocco 21 ("Blocco 21 — Impostazioni: aspetto e temi"). Nessun file a metà, nessun server lasciato acceso.
 - Nessun bug aperto noto.
 - Il bundle JS supera 500 kB (avviso di Vite, non un errore): da valutare il code-splitting per sezione nel Blocco 23.
 - Cose rimandate di proposito, da fare nei blocchi già previsti:
@@ -262,15 +271,14 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 
 ## 6. Prossimi passi
 
-**Prossimo: Blocco 21 — Impostazioni: aspetto e temi** (vedi `PIANO.md`, decisione 54, §11 del prompt)
-- Chiaro/Scuro/Auto; color picker per tutti i token (`theme/tokens.ts`, `TOKEN_LABELS`), separati per modalità (`urlife.theme.palettes.light/dark` esiste già in localStorage); colori per sezione e per categoria.
-- Temi predefiniti (UrLife, Notte, Petrolio, Monocromo, Salvia), temi personalizzati salvabili, export/import, ripristino default; anteprima live; avviso di contrasto basso (WCAG). Ricordarsi delle variabili `--ul-series-1..5` in `index.css` (grafici check-in/macro).
-- Dove mettere le mani: `theme/tokens.ts` (token e palette di default), `theme/themeSettings.ts` (`loadThemeSettings`, `applyTheme`, salvataggio in localStorage `urlife.theme`), `theme/ThemeProvider.tsx`, `app/ThemeToggle.tsx`; la pagina va in `features/impostazioni/` (oggi la rotta usa `SectionPlaceholder`, da collegare in `App.tsx` → `PAGES`). I colori delle categorie (Money, calendario) e delle dipendenze sono hex nel record, non token.
-- Finito quando: cambio l'accent e cambia ovunque (anche grafici), lo salvo come tema e resta dopo il ricaricamento.
+**Prossimo: Blocco 22 — Impostazioni: gestione dati, categorie e backup** (vedi `PIANO.md`, decisioni 52, 55)
+- Orario check-in, editor domande (aggiungi/togli/riordina/tipo), target sonno, ora di fine giornata (`dayEndHour`), nome nel saluto della Home.
+- Gestione categorie (entrate, uscite, calendario), dipendenze, opzione "sessioni sempre nel calendario" (`settings.calendar.addWorkoutsAutomatically`).
+- Esporta/importa backup JSON (tutte le tabelle + `settings` + il tema di localStorage `urlife.theme`, da validare con `sanitizeThemeSettings`), cancella tutto con doppia conferma, promemoria settimanale di backup. `lib/download.ts` è già pronto.
+- La pagina oggi è `ImpostazioniPage` con solo `AspettoTab`: aggiungere tab con `?tab=` come nelle altre sezioni. `CategoryColors` (in Aspetto) cambia solo i colori: la gestione completa va nella nuova tab.
+- Finito quando: esporto, cancello tutto, importo e ritrovo tutti i dati.
 
-**Poi:**
-- **Blocco 22 — Impostazioni: gestione dati, categorie e backup** (include il nome del saluto della Home).
-- **Blocco 23 — PWA, notifiche, README e deploy**.
+**Poi:** Blocco 23 — PWA, notifiche, README e deploy (code-splitting per il bundle > 500 kB).
 
 ## 7. Come avviare e testare
 
@@ -278,7 +286,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 npm install          # dipendenze
 npm run dev          # http://localhost:5173  (pagina componenti: /dev/ui)
 npm run build        # tsc -b + build di produzione (deve passare senza errori)
-npm test             # Vitest (169 test)
+npm test             # Vitest (179 test)
 npm run lint         # ESLint (deve risultare pulito)
 ```
 
@@ -287,3 +295,5 @@ npm run lint         # ESLint (deve risultare pulito)
 Home: le azioni rapide si trovano con `getByRole('group', { name: 'Inserimento rapido' }).getByRole('button', { name: 'Spesa' })`, la to-do si aggiunge col fulmine "Aggiungi una to-do" (campo "Cosa devi fare?"), si spunta con "Segna come fatta: <titolo>", il +1 con "Sigarette: aggiungi 1"; nel form spesa va scelta anche una categoria; su PC la Home è il layout ≥768 px.
 
 **Alla fine di ogni blocco:** `npm run build` + `npm test` + `npm run lint` puliti → verifica nel browser → spuntare il blocco in `PIANO.md` → commit `Blocco XX — titolo` → `git push`.
+
+Impostazioni → Aspetto: i colori si cambiano con `getByLabel('Colore principale: codice colore', { exact: true })` (fill + Enter; `exact` serve perché esiste anche "Testo su colore principale"), il tema si applica con `getByRole('button', { name: /^Tema Notte/ })`, la palette da modificare con i tab "Palette chiara"/"Palette scura", "Salva come tema" apre il campo "Nome del tema", l'import con `getByLabel('File del tema da importare').setInputFiles(...)`, il menu di un tema salvato è "Azioni del tema <nome>", il colore di una categoria con "Colore di <nome>".

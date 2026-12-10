@@ -14,7 +14,7 @@ export const HORIZON_META: Record<
     short: 'Breve',
     priority: 'Alta',
     span: 'da 1 giorno a ~1 settimana',
-    token: 'accent',
+    token: 'horizon-short',
     rank: 0,
   },
   medium: {
@@ -22,7 +22,7 @@ export const HORIZON_META: Record<
     short: 'Medio',
     priority: 'Media',
     span: 'da 1 a 6 mesi',
-    token: 'warning',
+    token: 'horizon-medium',
     rank: 1,
   },
   long: {
@@ -30,7 +30,7 @@ export const HORIZON_META: Record<
     short: 'Lungo',
     priority: 'Strategica',
     span: 'da 9 mesi a 5–10 anni',
-    token: 'sonno',
+    token: 'horizon-long',
     rank: 2,
   },
 }

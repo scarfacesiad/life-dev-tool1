@@ -31,9 +31,24 @@ export const SECTION_TOKENS = [
   'calendario',
 ] as const
 
+/** Colori degli orizzonti degli obiettivi (breve / medio / lungo termine). */
+export const HORIZON_TOKENS = ['horizon-short', 'horizon-medium', 'horizon-long'] as const
+
+/** Colori delle serie nei grafici con più linee (check-in, macro). Ordine fisso. */
+export const SERIES_TOKENS = ['series-1', 'series-2', 'series-3', 'series-4', 'series-5'] as const
+
 export type BaseToken = (typeof BASE_TOKENS)[number]
 export type SectionToken = (typeof SECTION_TOKENS)[number]
-export type Token = BaseToken | SectionToken
+export type HorizonToken = (typeof HORIZON_TOKENS)[number]
+export type SeriesToken = (typeof SERIES_TOKENS)[number]
+export type Token = BaseToken | SectionToken | HorizonToken | SeriesToken
+
+export const ALL_TOKENS: readonly Token[] = [
+  ...BASE_TOKENS,
+  ...SECTION_TOKENS,
+  ...HORIZON_TOKENS,
+  ...SERIES_TOKENS,
+]
 export type Palette = Record<Token, string>
 export type ColorMode = 'light' | 'dark'
 
@@ -58,6 +73,14 @@ export const TOKEN_LABELS: Record<Token, string> = {
   obiettivi: 'Obiettivi',
   checkin: 'Check-in',
   calendario: 'Calendario',
+  'horizon-short': 'Breve termine',
+  'horizon-medium': 'Medio termine',
+  'horizon-long': 'Lungo termine',
+  'series-1': 'Serie 1',
+  'series-2': 'Serie 2',
+  'series-3': 'Serie 3',
+  'series-4': 'Serie 4',
+  'series-5': 'Serie 5',
 }
 
 /** Tema "UrLife": chiaro ispirato agli Screen 1–2, scuro ispirato allo Screen 3. */
@@ -83,6 +106,15 @@ export const DEFAULT_PALETTES: Record<ColorMode, Palette> = {
     obiettivi: '#1E8597',
     checkin: '#B456C9',
     calendario: '#3F7FE8',
+    'horizon-short': '#E5603D',
+    'horizon-medium': '#D99A14',
+    'horizon-long': '#5B63D9',
+    // serie validate con lo script della skill dataviz su #FFFFFF
+    'series-1': '#B456C9',
+    'series-2': '#F47230',
+    'series-3': '#00B894',
+    'series-4': '#257DE0',
+    'series-5': '#EC4647',
   },
   dark: {
     bg: '#0A0F1E',
@@ -105,6 +137,15 @@ export const DEFAULT_PALETTES: Record<ColorMode, Palette> = {
     obiettivi: '#3BB3C6',
     checkin: '#CE7EE0',
     calendario: '#6EA1F5',
+    'horizon-short': '#F06C48',
+    'horizon-medium': '#F0B23A',
+    'horizon-long': '#7F88F2',
+    // serie validate con lo script della skill dataviz su #141A2C
+    'series-1': '#B866D0',
+    'series-2': '#E76624',
+    'series-3': '#00A888',
+    'series-4': '#338CED',
+    'series-5': '#EB6263',
   },
 }
 
