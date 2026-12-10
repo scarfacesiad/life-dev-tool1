@@ -1,6 +1,6 @@
 # UrLife — Handoff
 
-> Ultimo aggiornamento: handoff dopo il **Blocco 10**, branch `claude/affectionate-ramanujan-y7uvdx`.
+> Ultimo aggiornamento: handoff dopo il **Blocco 11**, branch `claude/affectionate-ramanujan-y7uvdx`.
 > Chi riparte: leggi questo file, poi `PIANO.md`, `DECISIONI.md` e `PROMPT-APP.md`.
 
 ---
@@ -27,7 +27,8 @@ src/
   index.css           Tailwind + @theme inline che collega --color-* alle variabili runtime --ul-*
   app/                shell: AppShell (sidebar PC, bottom nav + "Altro" mobile, FAB "+"),
                       sections.ts (elenco sezioni/icone/colori), PageHeader, QuickAdd (foglio "+"),
-                      ThemeToggle, SettingsSync (applica dayEndHour), SectionPlaceholder
+                      ThemeToggle, SettingsSync (applica dayEndHour), SectionPlaceholder;
+                      AppShell mostra un pallino rosso su Money e Obiettivi se un tetto è superato
   theme/              tokens.ts (DEFAULT_PALETTES chiaro/scuro, tokenVar, applyPalette),
                       themeSettings.ts (load/save localStorage "urlife.theme", applyTheme),
                       ThemeProvider.tsx (useTheme: mode light/dark/auto)
@@ -39,20 +40,25 @@ src/
   components/charts/  chartProps.ts (axisProps, gridProps, barCursor), TooltipBox.tsx
   db/                 types.ts (tutti i tipi), db.ts (Dexie, 25 tabelle, seed su 'populate'),
                       seed.ts (dati di default), repo.ts (createRepo + `repos.*`), settings.ts
-                      (SettingsMap tipizzata, getSetting/setSetting/useSetting), hooks.ts (useLive),
+                      (SettingsMap tipizzata, getSetting/setSetting/useSetting; `alerts.capOver` =
+                      tetti già notificati), hooks.ts (useLive, useLiveMaybe),
                       ids.ts (newId, nowIso)
   lib/                dates.ts (giorno logico, formattazione IT), money.ts (centesimi, parse/format €),
-                      numbers.ts, time.ts (normalizeTime "930"→"09:30"), status.ts (limitTone 80%),
+                      numbers.ts (parseDecimal accetta "1.500" = 1500, + test), time.ts (normalizeTime "930"→"09:30"), status.ts (limitTone 80%),
                       confetti.ts, useToday.ts, useNow.ts, swatches.ts, cn.ts
   features/personale/ PersonalePage (tab ?tab=todo), dipendenze/*, todo/*
   features/money/     MoneyPage (tab Panoramica / ?tab=movimenti, mese condiviso), OverviewTab (grafici),
                       WeeklyBox ("Dove sono andati i soldi", riusabile in Home), MovimentiTab (lista+filtri),
+                      MoneyGoals (card "Obiettivi del mese": entrate + tetto, foglio per impostarli),
                       TransactionForm, CategoryPicker, Recurring (banner + gestione), api.ts, stats.ts (+ test)
   features/sonno/     SonnoPage (card scura stile Screen 3, grafici, regolarità, debito, lista notti),
                       NightForm (+ TargetsSheet), api.ts, stats.ts (+ test)
   features/obiettivi/ ObiettiviPage (3 colonne PC / 3 tab telefono, Attivi/Archivio, filtro area, dettaglio
                       con ?id=), GoalCard, GoalDetail (pannello laterale PC / schermo intero telefono),
-                      GoalForm, api.ts, format.ts, stats.ts (+ test)
+                      GoalForm (Checklist / Numerico / Collegato), api.ts (useGoals già "idratato" coi
+                      valori delle fonti, storico mesi, avvisi tetto), linked.ts (motore fonti dati,
+                      + test), GoalsSync (sempre montato in App: chiude i mesi e mostra il toast del
+                      tetto), format.ts, stats.ts (+ test)
   features/{home,fitness,checkin,calendario,impostazioni}/  vuote (.gitkeep)
   dev/UiShowcase.tsx  pagina interna /dev/ui con tutti i componenti
 ```
@@ -70,8 +76,9 @@ src/
 - [x] **08 Money: panoramica**: tab Panoramica (default) e Movimenti con mese condiviso; box settimanale "Dove sono andati i soldi" (spesa più grande, acquisto più frequente ≥2 volte, categoria top con % vs settimana prima, frecce per le settimane passate); torta principale (cerchio = entrate, rosso uscite, verde rimasti, rimanenza al centro, avviso e torta tutta rossa se uscite > entrate); donut uscite per categoria (prime 6 + "Altre categorie") con legenda e %; entrate per fonte a barre orizzontali; barre entrate/uscite ultimi 6 mesi. Il banner delle ricorrenti è a livello di pagina (visibile in entrambi i tab).
 - [x] **09 Sonno**: inserimento notte (giorno della sveglia con Oggi/Ieri/data, orari a letto/sveglia 24h con i target come segnaposto, anteprima ore dormite, qualità 1–5, note; una sola notte per giorno, controllo 30 min–16 h); obiettivi (letto, sveglia, ore) modificabili dall'icona in alto; card scura stile Screen 3 con ‹ settimana › o 30 giorni, KPI grandi (sonno medio, a letto medio, sveglia media) e tab "Ore dormite" (barre indaco, più chiare sotto l'obiettivo, linea dell'obiettivo) / "Orari" (barre fluttuanti letto→sveglia, linee tratteggiate dei target); card Regolarità 0–100 con spiegazione, scostamento medio dai target, debito di sonno della settimana; lista notti del periodo con modifica/eliminazione (Annulla).
 - [x] **10 Obiettivi: struttura**: form (titolo, perché, orizzonte Breve/Medio/Lungo, scadenza con scorciatoie per orizzonte + data, area a chip, progresso checklist o numerico con partenza/attuale/target/unità, obiettivo padre); PC 3 colonne con intestazione (priorità Alta/Media/Strategica) + pannello di dettaglio laterale; telefono 3 tab + dettaglio a schermo intero (il "back" lo chiude); card con area, countdown, badge "In ritardo", padre, barra e x/y; dettaglio con card scura (anello %, x/y, scadenza), step spuntabili/aggiungibili, aggiornamento del valore numerico, sotto-obiettivi con "Aggiungi", banner "100%: completare?" con coriandoli; menu Modifica / Completa / Abbandona / Riattiva / Elimina (con Annulla); vista Archivio (completati con data, abbandonati); filtro per area.
+- [x] **11 Obiettivi: progresso automatico e obiettivi Money**: tipo "Collegato" nel form con fonti Entrate del mese, Tetto uscite del mese, Ore di sonno medie (7/30 gg); valore calcolato al volo dai dati; obiettivi entrate e tetto creabili/modificabili sia da Money (card "Obiettivi del mese" in Panoramica, anche per i mesi passati dallo storico) sia da Obiettivi, una sola istanza attiva per tipo; rinnovo mensile con "Storico mesi" (raggiunto/mancato) nel dettaglio; tetto con barra verde → gialla 80% → rossa 100%, avviso nel dettaglio, badge "Tetto superato" sulle card, toast al superamento (una volta per mese) e pallino rosso su Money e Obiettivi nella navigazione; banner "completare?" al 100% per i collegati non mensili, messaggio "obiettivo del mese raggiunto" per le entrate.
 
-**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente; sezioni **Personale**, **Money**, **Sonno** e **Obiettivi** (senza obiettivi collegati) complete. Home, Fitness, Check-in, Calendario e Impostazioni mostrano ancora "Sezione in costruzione". **Test:** 39 verdi (12 file). Build e lint puliti. La card "Sigarette" in Personale ora mostra davvero i € del mese, perché esistono le spese.
+**Funziona adesso:** navigazione completa, tema chiaro/scuro/auto persistente; sezioni **Personale**, **Money**, **Sonno** e **Obiettivi** (con obiettivi collegati a Money e Sonno) complete. Home, Fitness, Check-in, Calendario e Impostazioni mostrano ancora "Sezione in costruzione". **Test:** 47 verdi (14 file). Build e lint puliti. La card "Sigarette" in Personale ora mostra davvero i € del mese, perché esistono le spese.
 
 ## 3. Decisioni prese
 
@@ -90,7 +97,7 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 - **Money:** i suggerimenti raggruppano per `descriptionKey` (mostrano l'ultima grafia usata e "×N"); scegliendo un suggerimento si imposta anche la categoria usata l'ultima volta, se non l'ho già scelta a mano. Le ricorrenti si chiedono solo per il **mese corrente** (i mesi saltati non si recuperano), dal giorno `min(dayOfMonth, fine mese)`; "Registra" crea il movimento in quel giorno, "Salta" segna il mese come gestito. Creando un movimento con "Ripeti ogni mese", il mese di quel movimento è già gestito. Eliminare una ricorrente scollega i movimenti (restano). Eliminare un movimento si annulla dal toast (`restoreTransaction` rimette il record e toglie il tombstone).
 - **Money, grafici:** il rosso/verde della torta principale e delle barre 6 mesi usa i token `danger`/`success` (richiesta esplicita del prompt); le categorie usano il colore salvato nella categoria. Il box settimanale conta solo le uscite; "acquisto più frequente" richiede almeno 2 acquisti (a parità vince il totale più alto); il confronto della categoria top è con la stessa categoria nella settimana prima (`change` null se prima era 0).
 - **Sonno:** gli orari si confrontano sull'asse "sera" (minuti dalle 18:00, `toEvening`/`fromEvening`), così le medie a cavallo della mezzanotte sono giuste (23:30 e 00:30 → 00:00). Il letto è il giorno prima se il suo orario è ≥ di quello della sveglia. Regolarità = 100·(1 − SD media/90 min), SD di letto e sveglia sulle notti degli ultimi 7 giorni (fino a oggi o alla fine del periodo mostrato), servono ≥2 notti. Debito = somma di (obiettivo − dormito) sulle sole notti registrate della settimana lun–dom dell'ultimo giorno mostrato (le notti mancanti non contano). Scostamento dai target con segno (+ = più tardi). Il form, se mancano gli orari, usa i target.
-- **Obiettivi:** colori orizzonte = token `accent` (breve), `warning` (medio), `sonno` (lungo, blu/viola); area Lavoro usa il token `calendario`, Altro `text-muted`. Ordinamento: orizzonte, poi scadenza più vicina (senza scadenza in fondo), poi `order` (= timestamp di creazione); niente drag. Gerarchia: il padre deve avere un orizzonte **strettamente più lungo** (lungo → medio/breve, medio → breve), quindi niente cicli; il form scollega un padre diventato non valido e blocca il cambio di orizzonte se un figlio non sarebbe più "più corto". Progresso: un obiettivo con figli (non abbandonati) = media semplice dei figli, ricorsiva (i propri step allora non contano, è scritto nel dettaglio); figli completati = 100%; un obiettivo completato = 100%. Numerico: `(attuale − partenza) / (target − partenza)` limitato 0..1, funziona anche in discesa (peso). "In ritardo" = attivo con scadenza < oggi. Il completamento è sempre manuale (banner al 100%). Eliminare un obiettivo scollega i figli (Annulla li ricollega). Il dettaglio è nell'URL (`?id=`) così il tasto indietro del telefono lo chiude. Il tipo `linked` non è ancora nel form (→ Blocco 11).
+- **Obiettivi:** colori orizzonte = token `accent` (breve), `warning` (medio), `sonno` (lungo, blu/viola); area Lavoro usa il token `calendario`, Altro `text-muted`. Ordinamento: orizzonte, poi scadenza più vicina (senza scadenza in fondo), poi `order` (= timestamp di creazione); niente drag. Gerarchia: il padre deve avere un orizzonte **strettamente più lungo** (lungo → medio/breve, medio → breve), quindi niente cicli; il form scollega un padre diventato non valido e blocca il cambio di orizzonte se un figlio non sarebbe più "più corto". Progresso: un obiettivo con figli (non abbandonati) = media semplice dei figli, ricorsiva (i propri step allora non contano, è scritto nel dettaglio); figli completati = 100%; un obiettivo completato = 100%. Numerico: `(attuale − partenza) / (target − partenza)` limitato 0..1, funziona anche in discesa (peso). "In ritardo" = attivo con scadenza < oggi. Il completamento è sempre manuale (banner al 100%). Eliminare un obiettivo scollega i figli (Annulla li ricollega). Il dettaglio è nell'URL (`?id=`) così il tasto indietro del telefono lo chiude. - **Obiettivi collegati (Blocco 11):** il valore delle fonti **non si salva**: `useGoals()` legge goals + movimenti del mese + notti degli ultimi 30 gg e riempie `currentValue` (startValue 0) con `hydrateGoals` (linked.ts). Unità: € per Money (target in euro, non centesimi), ore per Sonno. Le fonti Money hanno `recurrence: 'monthly'` (impostato da `saveGoal`), area Money, orizzonte medio; un solo obiettivo attivo per fonte Money (`activeLinked`, il form blocca i duplicati). **Tetto:** `limitTone(value, cap, false)` → giallo ≥80%, rosso ≥100%; "superato" = strettamente oltre (`capExceeded`). Nel calcolo del progresso (padri) un tetto vale 100% se rispettato e 0% se superato; la barra/anello mostrano invece l'uso del tetto. I mensili non hanno il banner "completare?". **Storico:** `closeMonthlyPeriods(today)` (idempotente, da GoalsSync) scrive in `goalPeriods` i mesi dal mese di creazione al mese scorso con il target in vigore; la card Money dei mesi passati usa il target dello storico. **Toast:** `newlyExceededCaps` confronta con `settings.alerts.capOver` (id → mese), le chiamate sono in fila; se si torna sotto il tetto la voce si toglie e un nuovo superamento rinotifica. GoalsSync usa `useGoalsMaybe` per non lavorare sullo stato "in caricamento" (altrimenti azzererebbe le notifiche). Le fonti Fitness (`GoalLink` già tipizzato) vanno aggiunte a `LINKED_SOURCES`/`SOURCE_META`/`linkedValue`/`loadLinkedData` nei Blocchi 16–19.
 - **Grafici** (seguendo la skill dataviz): barre sottili con raggio 4 in alto, griglia orizzontale discreta, tooltip `TooltipBox`, linea del limite tratteggiata ed etichettata (le barre non vengono colorate per stato), `animationDuration` breve.
 - **Lint:** la regola react-refresh vuole che i file `.tsx` esportino solo componenti (le utilità vanno in `.ts`). La regola react-hooks del compilatore vieta `setState` dentro `useEffect` e l'accesso a oggetti che contengono ref durante il render (per `useSortable` destrutturare subito).
 
@@ -120,6 +127,10 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 | `npx prettier --check src` segnala molti file vecchi | Prettier non era mai stato applicato a tutto il repo | Formattare **solo i file toccati** (`npx prettier --write src/features/<sezione>`), per non sporcare i diff |
 | Script Playwright: dati scritti a mano in IndexedDB non comparivano | `useLiveQuery` di Dexie vede solo le scritture fatte con Dexie | Dopo `page.evaluate` sull'IndexedDB grezzo fare `page.reload()` |
 | Due pulsanti arancioni sfalsati in alto a destra (Obiettivi, PC) | Azione nel `PageHeader` accanto al "+" globale | Azione principale nella riga dei filtri (`ml-auto`), come in Sonno |
+| `parseDecimal("1.500")` = 1,5 (e i target ≥1000 riaperti nel form diventavano 1,5) | `formatNumber` scrive il punto delle migliaia, `parseDecimal` lo leggeva come decimale | `parseDecimal` toglie i punti se c'è la virgola o se il formato è `1.234` |
+| Toast del tetto che sarebbe ricomparso a ogni apertura | Al primo render `useGoals` restituisce `[]` e il controllo azzerava `capOver` | `useGoalsMaybe` (undefined mentre carica) in GoalsSync |
+| `saveMoneyGoal` di tipo `Goal \| void` (errore TS nei test) | `return repos.goals.update(...)` restituisce void | Ramo di aggiornamento che restituisce `{...existing, targetValue}` |
+| Script Playwright: SegmentedControl non trovato come bottone | Usa `role="tab"` | `getByRole('tab', { name })`; nel form spesa va scelta anche la categoria |
 | `git commit --amend` + force push negato dall'ambiente | Policy: niente riscrittura della storia | Fare sempre commit di correzione normali, **mai amend/force push** |
 
 ## 5. Stato attuale
@@ -135,15 +146,16 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 
 ## 6. Prossimi passi
 
-**Prossimo: Blocco 11 — Obiettivi: progresso automatico e obiettivi Money** (vedi `PIANO.md`)
-- Motore "fonti dati" per `progressType: 'linked'` (`GoalLink` già in `db/types.ts`): `money.income.month`, `money.expense.cap.month`, `sleep.avgHours` (le fonti Fitness arrivano nei Blocchi 16–19). Aggiungere l'opzione "Collegato" al `GoalForm` (oggi solo Checklist / Numerico) e calcolare il progresso in `stats.ts` (oggi `ownProgress` usa `currentValue` anche per i collegati).
-- Obiettivo entrate mensili e tetto uscite: stessa entità `Goal` con `recurrence: 'monthly'`, creabili/modificabili sia da Money sia da Obiettivi; storico in `goalPeriods` (mese raggiunto/mancato); tetto: barra gialla 80% / rossa 100% (`limitTone(value, limit, false)`), toast al superamento + badge in Money e Obiettivi.
-- Banner di conferma del completamento per i collegati al 100% (decisione 43): il banner esiste già nel dettaglio, va esteso.
-- Finito quando: tetto 100 €, spese per 120 € → barra rossa, toast e badge in Money e in Obiettivi.
+**Prossimo: Blocco 12 — Check-in: flusso domande, streak e promemoria in app** (vedi `PIANO.md`)
+- Pagina `features/checkin/`: domande da `db.checkinQuestions` (le 5 di default sono già nel seed, con `builtinKey`, `type`, `required`, `showAddictionSummary`, `extraTextLabel`), **una per schermata**, risposte a un tap (tipi `scale5`, `slider10`, `yesno`, `yesPartialNo`, `text`); le domande 1–3 sono obbligatorie; la domanda 4 mostra il riepilogo dipendenze di oggi (riusare le statistiche di `features/personale/dipendenze`).
+- Salvataggio in `db.checkins` (un record per `day`, indice unico; `answers` per id domanda, `completedAt`), riepilogo finale + streak di giorni con check-in completato.
+- Check-in in ritardo possibile fino alle 12:00 del giorno dopo (decisione 46): calcolare il giorno a cui si riferisce con il giorno logico.
+- Promemoria in app (decisione 45): dopo l'orario `settings.checkin.time` (default 21:00) senza check-in → modal **una volta per apertura dell'app** (stato in memoria, montato come GoalsSync), poi banner in Home (la Home arriva nel Blocco 20: preparare il componente banner).
+- Finito quando: completo un check-in, la streak sale, dopo le 21:00 senza check-in compare il modal.
 
 **Poi:**
-- **Blocco 12 — Check-in: flusso domande, streak e promemoria**.
-- **Blocco 13 — Check-in: grafici e heatmap**.
+- **Blocco 13 — Check-in: grafici e heatmap** (normalizzazione 1–5 → 1–10 lineare, decisione 47; domande numeriche personalizzate nel grafico, decisione 48).
+- **Blocco 14 — Calendario: griglia e viste**.
 
 ## 7. Come avviare e testare
 
@@ -151,10 +163,10 @@ Tutte le risposte 1–61 sono in **`DECISIONI.md`**. Le più importanti: nome Ur
 npm install          # dipendenze
 npm run dev          # http://localhost:5173  (pagina componenti: /dev/ui)
 npm run build        # tsc -b + build di produzione (deve passare senza errori)
-npm test             # Vitest (39 test)
+npm test             # Vitest (47 test)
 npm run lint         # ESLint (deve risultare pulito)
 ```
 
-**Verifica nel browser (ambiente cloud):** Chromium e Playwright sono preinstallati (`require('playwright')`). Si avvia `npx vite --port 5173` in background e si usano piccoli script Playwright nella scratchpad (viewport 1280×800 per PC, 390×844 per telefono). Per dati di prova si scrive direttamente in IndexedDB `urlife` con `page.evaluate`. Il database si chiama `urlife`; per ripartire da zero si cancella da DevTools → Application → IndexedDB (al prossimo avvio rifà il seed).
+**Verifica nel browser (ambiente cloud):** ogni `chromium.launch()` parte con un profilo vuoto, quindi con il DB appena creato dal seed. Chromium e Playwright sono preinstallati (`require('playwright')`). Si avvia `npx vite --port 5173` in background e si usano piccoli script Playwright nella scratchpad (viewport 1280×800 per PC, 390×844 per telefono). Per dati di prova si scrive direttamente in IndexedDB `urlife` con `page.evaluate`. Il database si chiama `urlife`; per ripartire da zero si cancella da DevTools → Application → IndexedDB (al prossimo avvio rifà il seed).
 
 **Alla fine di ogni blocco:** `npm run build` + `npm test` + `npm run lint` puliti → verifica nel browser → spuntare il blocco in `PIANO.md` → commit `Blocco XX — titolo` → `git push`.
