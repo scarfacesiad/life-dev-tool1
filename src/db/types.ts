@@ -287,6 +287,12 @@ export interface SessionSet {
   reps: number | null
   weightKg: number | null
   done: boolean
+  /** Momento in cui la serie è stata spuntata. */
+  doneAt?: ISODateTime | null
+  /** Copia dei valori della scheda all'inizio della sessione (range ripetizioni, recupero). */
+  repsMin?: number
+  repsMax?: number
+  restSec?: number
 }
 
 export interface WorkoutSession extends BaseRecord {
@@ -298,6 +304,10 @@ export interface WorkoutSession extends BaseRecord {
   endedAt: ISODateTime | null
   sets: SessionSet[]
   eventId: ID | null
+  /** Fine del recupero in corso (timer basato su timestamp, sopravvive al ricaricamento). */
+  restEndsAt?: ISODateTime | null
+  /** Durata totale del recupero in corso (secondi), per la barra del timer. */
+  restTotalSec?: number | null
 }
 
 export interface Run extends BaseRecord {

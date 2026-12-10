@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   AlignLeft,
   CalendarDays,
   Check,
   Clock,
+  Dumbbell,
   ListChecks,
   Pencil,
   Repeat as RepeatIcon,
@@ -104,6 +106,15 @@ export function EventDetail({
             {done && <Check className="size-3.5" strokeWidth={3} />}
           </span>
         </button>
+      )}
+      {event.workoutSessionId && (
+        <Link
+          to={`/fitness?sessione=${event.workoutSessionId}`}
+          className="mt-4 flex min-h-10 items-center gap-4 text-sm font-semibold text-accent"
+        >
+          <Dumbbell className="size-4 shrink-0 text-muted" />
+          Apri l'allenamento
+        </Link>
       )}
       {cat && (
         <div className="mt-4 flex items-center gap-4 text-sm">
