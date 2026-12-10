@@ -1,0 +1,58 @@
+import { useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { SegmentedControl } from '@/components/ui'
+import { PageHeader } from '@/app/PageHeader'
+import { AlimentazioneTab } from './alimentazione/AlimentazioneTab'
+import { CorsaTab } from './corsa/CorsaTab'
+import { PesoTab } from './peso/PesoTab'
+import { SchedaTab } from './scheda/SchedaTab'
+import { WorkoutMode } from './scheda/WorkoutMode'
+
+type Tab = 'scheda' | 'corsa' | 'alimentazione' | 'peso'
+
+const TABS: Array<{ value: Tab; label: string }> = [
+  { value: 'scheda', label: 'Scheda' },
+  { value: 'corsa', label: 'Corsa' },
+  { value: 'alimentazione', label: 'Alimentazione' },
+  { value: 'peso', label: 'Peso' },
+]
+
+export default function FitnessPage() {
+  const [params, setParams] = useSearchParams()
+  const raw = params.get('tab')
+  const tab: Tab = TABS.some((t) => t.value === raw) ? (raw as Tab) : 'scheda'
+  const sessionId = params.get('sessione')
+
+  const openSession = useCallback(
+    (id: string) => setParams({ ...(tab !== 'scheda' && { tab }), sessione: id }),
+    [setParams, tab],
+  )
+  const closeSession = useCallback(() => {
+    // aperta da questa pagina → indietro, così il "back" del telefono resta coerente
+    if (window.history.state?.idx > 0) window.history.back()
+    else setParams(tab === 'scheda' ? {} : { tab }, { replace: true })
+  }, [setParams, tab])
+
+  return (
+    <>
+      <PageHeader title="Fitness" />
+      <SegmentedControl<Tab>
+        ariaLabel="Sotto-sezione"
+        className="mb-6 w-full overflow-x-auto sm:w-auto"
+        value={tab}
+        onChange={(t) => setParams(t === 'scheda' ? {} : { tab: t }, { replace: true })}
+        options={TABS}
+      />
+      {tab === 'scheda' ? (
+        <SchedaTab onOpenSession={openSession} />
+      ) : tab === 'corsa' ? (
+        <CorsaTab />
+      ) : tab === 'alimentazione' ? (
+        <AlimentazioneTab />
+      ) : (
+        <PesoTab />
+      )}
+      {sessionId && <WorkoutMode sessionId={sessionId} onClose={closeSession} />}
+    </>
+  )
+}

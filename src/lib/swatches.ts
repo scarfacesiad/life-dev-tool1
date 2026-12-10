@@ -1,0 +1,21 @@
+/** Colori proposti per categorie, dipendenze, eventi (stile Google Calendar + palette app). */
+export const SWATCHES = [
+  '#D50000',
+  '#E67C73',
+  '#F4511E',
+  '#E5603D',
+  '#F6BF26',
+  '#D99A14',
+  '#33B679',
+  '#0B8043',
+  '#039BE5',
+  '#3F7FE8',
+  '#3F51B5',
+  '#7986CB',
+  '#5B63D9',
+  '#8E24AA',
+  '#B456C9',
+  '#8D6E63',
+  '#616161',
+  '#1E8597',
+]
