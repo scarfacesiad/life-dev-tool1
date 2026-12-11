@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { CalendarDays, Trash2, X } from 'lucide-react'
-import { Button, DateField, Sheet, TextField, TimeInput, useToast } from '@/components/ui'
+import {
+  Button,
+  DateField,
+  Sheet,
+  TextField,
+  TimeInput,
+  useToast,
+  DateOverlayInput,
+} from '@/components/ui'
 import { setSetting } from '@/db/settings'
 import type { DayKey, WeightEntry } from '@/db/types'
 import { formatDate, formatTime } from '@/lib/dates'
@@ -203,13 +211,11 @@ function GoalBody({
           <label className="relative flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-2xl border border-border bg-surface px-4 text-sm">
             <CalendarDays className="size-4 text-muted" aria-hidden />
             {date ? formatDate(date) : <span className="text-muted">Nessuna data</span>}
-            <input
-              type="date"
+            <DateOverlayInput
               aria-label="Data obiettivo"
               min={today}
               value={date ?? ''}
               onChange={(e) => setDate(e.target.value || null)}
-              className="absolute inset-0 cursor-pointer opacity-0"
             />
           </label>
           {date && (

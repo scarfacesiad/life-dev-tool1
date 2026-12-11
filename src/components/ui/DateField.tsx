@@ -1,6 +1,7 @@
 import { CalendarDays } from 'lucide-react'
 import { addDaysKey, formatDate } from '@/lib/dates'
 import { cn } from '@/lib/cn'
+import { DateOverlayInput } from './DateOverlayInput'
 
 /** Campo data gg/mm/aaaa con scorciatoie Oggi / Ieri e calendario nativo. */
 export function DateField({
@@ -44,13 +45,11 @@ export function DateField({
         >
           <CalendarDays className="size-4" aria-hidden />
           {isOther ? formatDate(value) : 'Altra data'}
-          <input
-            type="date"
+          <DateOverlayInput
             aria-label={label}
             value={value}
             max={max}
             onChange={(e) => e.target.value && onChange(e.target.value)}
-            className="absolute inset-0 cursor-pointer opacity-0"
           />
         </label>
       </div>

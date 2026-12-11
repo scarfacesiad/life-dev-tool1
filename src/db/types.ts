@@ -310,6 +310,8 @@ export interface WorkoutSession extends BaseRecord {
   restEndsAt?: ISODateTime | null
   /** Durata totale del recupero in corso (secondi), per la barra del timer. */
   restTotalSec?: number | null
+  /** Note scritte durante l'allenamento, per esercizio (id esercizio → testo). */
+  notes?: Record<ID, string>
 }
 
 export interface Run extends BaseRecord {

@@ -10,6 +10,7 @@ import {
   TextArea,
   TextField,
   useToast,
+  DateOverlayInput,
 } from '@/components/ui'
 import type { DayKey, Goal, GoalArea, GoalHorizon, GoalProgressType, GoalStep } from '@/db/types'
 import { addDaysKey, formatDate, parseDay, toDayKey } from '@/lib/dates'
@@ -329,12 +330,10 @@ function Body({
           >
             <CalendarDays className="size-4" aria-hidden />
             <span className="leading-10">{dueDate ? formatDate(dueDate) : 'Scegli data'}</span>
-            <input
-              type="date"
+            <DateOverlayInput
               aria-label="Data di scadenza"
               value={dueDate ?? ''}
               onChange={(e) => setDueDate(e.target.value || null)}
-              className="absolute inset-0 cursor-pointer opacity-0"
             />
           </label>
         </div>

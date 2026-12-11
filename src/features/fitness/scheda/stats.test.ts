@@ -6,6 +6,7 @@ import {
   formatReps,
   formatRest,
   groupSets,
+  lastNote,
   lastPerformance,
   loadProgression,
   loggedExercises,
@@ -213,5 +214,31 @@ describe('frequenza', () => {
     expect(restRemaining('2026-12-10T10:01:30Z', now)).toBe(90)
     expect(restRemaining('2026-12-10T09:59:00Z', now)).toBe(0)
     expect(restRemaining(null, now)).toBe(0)
+  })
+})
+
+describe('note dell’allenamento', () => {
+  it('ripropone la nota più recente dello stesso esercizio (anche se l’esercizio è stato ricreato)', () => {
+    const old = {
+      ...session('s1', '2026-12-01', [set('e1', 'Panca piana', 0, 60, 8)]),
+      notes: { e1: 'spalla rigida' },
+    }
+    const mid = {
+      ...session('s2', '2026-12-04', [set('e1', 'Panca piana', 0, 62.5, 8)]),
+      notes: { e1: '   ' }, // vuota: si salta
+    }
+    const other = {
+      ...session('s3', '2026-12-06', [set('e2', 'Squat', 0, 100, 5)]),
+      notes: { e2: 'ginocchia ok' },
+    }
+    const sessions = [old, mid, other]
+    expect(lastNote(sessions, { id: 'e1', name: 'Panca piana' })).toEqual({
+      text: 'spalla rigida',
+      day: '2026-12-01',
+    })
+    // stesso nome, id nuovo (esercizio ricreato nella scheda)
+    expect(lastNote(sessions, { id: 'nuovo', name: 'panca  piana' })?.text).toBe('spalla rigida')
+    expect(lastNote(sessions, { id: 'e3', name: 'Stacco' })).toBeNull()
+    expect(lastNote(sessions, { id: 'e1', name: 'Panca piana' }, 's1')).toBeNull()
   })
 })

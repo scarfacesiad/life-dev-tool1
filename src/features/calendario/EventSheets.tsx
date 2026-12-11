@@ -12,7 +12,16 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react'
-import { Button, IconButton, Sheet, Switch, TextArea, TextField, TimeInput } from '@/components/ui'
+import {
+  Button,
+  IconButton,
+  Sheet,
+  Switch,
+  TextArea,
+  TextField,
+  TimeInput,
+  DateOverlayInput,
+} from '@/components/ui'
 import type { CalendarCategory, DayKey, ID, Todo, Weekday } from '@/db/types'
 import { cn } from '@/lib/cn'
 import { parseDay, WEEKDAY_LETTER, weekdayOf } from '@/lib/dates'
@@ -209,12 +218,10 @@ export function DateInput({
   return (
     <label className="relative flex min-h-11 cursor-pointer items-center rounded-2xl bg-surface-muted px-4 text-sm font-medium first-letter:uppercase">
       <span className="first-letter:uppercase">{longDate(value)}</span>
-      <input
-        type="date"
+      <DateOverlayInput
         aria-label={label}
         value={value}
         onChange={(e) => e.target.value && onChange(e.target.value)}
-        className="absolute inset-0 cursor-pointer opacity-0"
       />
     </label>
   )
