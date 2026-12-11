@@ -2,6 +2,9 @@ import { db } from '@/db/db'
 import { nowIso } from '@/db/ids'
 import { seedDatabase } from '@/db/seed'
 import { getSetting, setSetting, type SettingsMap } from '@/db/settings'
+import { markRaw } from '@/db/stamp'
+import type { Tombstone } from '@/db/types'
+import { forgetSyncProgress } from '@/sync/remote'
 import { sanitizeThemeSettings, type ThemeSettings } from '@/theme/themeSettings'
 
 /**
@@ -142,28 +145,64 @@ export function parseBackupText(text: string): ParseResult {
   }
 }
 
+/** Tutti i record attuali (tabella + chiave), tombstones esclusi. */
+async function listRecords() {
+  const out: { table: string; id: string }[] = []
+  for (const t of db.tables) {
+    if (t.name === 'tombstones') continue
+    for (const id of await t.toCollection().primaryKeys())
+      out.push({ table: t.name, id: String(id) })
+  }
+  return out
+}
+
+/** Eliminazioni da sincronizzare: i record di prima che non esistono più. */
+async function tombstonesForMissing(before: { table: string; id: string }[]) {
+  const deletedAt = nowIso()
+  const gone: Tombstone[] = []
+  for (const r of before) if (!(await db.table(r.table).get(r.id))) gone.push({ ...r, deletedAt })
+  if (gone.length) await db.tombstones.bulkPut(gone)
+}
+
+export interface ReplaceOptions {
+  /**
+   * Con l'account attivo: vale su **tutti i dispositivi**. I record ricevono l'ora attuale (così
+   * vincono sulle copie online) e quelli spariti diventano eliminazioni da sincronizzare.
+   * Senza: cambia solo questo dispositivo e i record tengono le loro date.
+   */
+  everywhere?: boolean
+}
+
 /**
  * Sostituisce tutti i dati con quelli del backup, in un'unica transazione:
  * se qualcosa va storto non cambia niente.
  */
-export async function restoreBackup(backup: Backup) {
-  await db.transaction('rw', db.tables, async () => {
+export async function restoreBackup(backup: Backup, opts: ReplaceOptions = {}) {
+  await db.transaction('rw', db.tables, async (tx) => {
+    if (!opts.everywhere) markRaw(tx)
+    const before = opts.everywhere ? await listRecords() : []
     for (const t of db.tables) {
       await t.clear()
       const rows = backup.tables[t.name] ?? []
       if (rows.length) await t.bulkAdd(rows)
     }
+    if (opts.everywhere) await tombstonesForMissing(before)
   })
+  forgetSyncProgress()
   // il backup è stato fatto quando è stato esportato: il promemoria riparte da lì
   if (backup.exportedAt) await setSetting('general', { lastBackupAt: backup.exportedAt })
 }
 
 /** Cancella tutto e rimette i dati iniziali (come al primo avvio). */
-export async function clearAllData() {
-  await db.transaction('rw', db.tables, async () => {
+export async function clearAllData(opts: ReplaceOptions = {}) {
+  await db.transaction('rw', db.tables, async (tx) => {
+    if (!opts.everywhere) markRaw(tx)
+    const before = opts.everywhere ? await listRecords() : []
     for (const t of db.tables) await t.clear()
     await seedDatabase(db)
+    if (opts.everywhere) await tombstonesForMissing(before)
   })
+  forgetSyncProgress()
 }
 
 /** Segna un backup appena esportato (azzera anche il promemoria). */

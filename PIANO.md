@@ -1,7 +1,7 @@
 # UrLife — Piano a blocchi
 
 > Riferimenti: `PROMPT-APP.md` (prompt + regole di lavoro), `DECISIONI.md` (risposte alle domande), `handoff.md` (stato e prossimi passi).
-> **Stato:** tutti i blocchi (00–23) completati. Il piano è chiuso; eventuali migliorie vanno concordate (vedi "Idee future").
+> **Stato:** piano originale (00–23) completato. Estensione **account e sincronizzazione** (Blocchi 24–27) completata, compreso il Blocco 27 facoltativo (Web Push).
 > Ogni blocco: compila (`npm run build` senza errori), test passano (`npm test`), verificato nel browser, commit "Blocco XX — titolo", push.
 
 ## Checklist
@@ -30,6 +30,10 @@
 - [x] Blocco 21 — Impostazioni: aspetto e temi
 - [x] Blocco 22 — Impostazioni: gestione dati, categorie e backup
 - [x] Blocco 23 — PWA, notifiche, README e deploy
+- [x] Blocco 24 — Account e database online
+- [x] Blocco 25 — Sincronizzazione
+- [x] Blocco 26 — Primo collegamento e stato
+- [x] (Facoltativo) Blocco 27 — Web Push affidabile (anche iPhone)
 
 ---
 
@@ -192,17 +196,40 @@
 - README in italiano: avvio locale, installazione come PWA, deploy gratuito su Vercel, limiti delle notifiche e cosa serve per Web Push.
 - **Finito quando:** Lighthouse segna l'app come installabile, funziona offline dopo il primo caricamento, build di produzione ok.
 
-## Proposta in attesa di ok (dopo il Blocco 23)
+## Estensione: account e sincronizzazione PC ↔ telefono (Blocchi 24–27)
 
-Account e sincronizzazione PC ↔ telefono con Supabase creato dal Marketplace di Vercel. **Non approvata**: prima servono le risposte alle domande in `handoff.md` §6.
+Approvata dall'utente ("procedi") con le risposte consigliate di `handoff.md` §6: Supabase creato dal Marketplace di Vercel (regione Europa), accesso con email + password, al primo collegamento il PC carica tutto e il telefono unisce, si sincronizzano anche tema e impostazioni, dati sul server solo col proprio account. L'app resta **offline-first**: IndexedDB è la fonte locale, le pagine non cambiano.
 
-- [ ] Blocco 24 — Account e database online (Supabase, tabelle con RLS, accesso email + password, "Esci")
-- [ ] Blocco 25 — Sincronizzazione (push/pull per `updatedAt`, tombstones, coda offline, test sui conflitti)
-- [ ] Blocco 26 — Primo collegamento e stato (unione dei dati dei due dispositivi, indicatore di sync, Realtime, README)
-- [ ] (Facoltativo) Blocco 27 — Web Push affidabile (anche iPhone)
+### Blocco 24 — Account e database online
+- `supabase/schema.sql`: **una tabella generica `records`** (`user_id`, `tbl`, `id`, `data` jsonb, `updated_at`, `deleted`, `synced_at`) invece di 25 tabelle tipizzate: aggiungere tabelle all'app non richiede di toccare il database. Row Level Security (ognuno solo le proprie righe), trigger "vince il più recente" (un aggiornamento con `updated_at` più vecchio viene ignorato) e `synced_at` deciso dal server, tabella aggiunta a Supabase Realtime. Rieseguibile.
+- Chiavi pubbliche da `VITE_SUPABASE_*` o dalle `NEXT_PUBLIC_SUPABASE_*` create da Vercel (`envPrefix`); senza chiavi l'app resta solo locale e la libreria Supabase non viene scaricata.
+- Impostazioni → **Account**: accedi / crea account (con conferma email), password dimenticata (link → nuova password), "Esci" (solo da questo dispositivo, anche offline; i dati locali restano). Card "Dove sono i tuoi dati".
+- README: passi per creare il database da Vercel, script SQL, URL di redirect, redeploy, `.env.local`.
+- **Finito quando:** con un Supabase (simulato nei test) creo l'account, accedo, ricarico e resto dentro, esco; senza chiavi la scheda spiega cosa fare; build e test ok.
+
+### Blocco 25 — Sincronizzazione
+- Motore `src/sync/engine.ts`: un giro = scarica le righe con `synced_at` ≥ ultimo download − 60 s (a pagine da 500), poi invia i record con `updatedAt` > ultimo invio − 5 s (indice `updatedAt`, Dexie v2) + i tombstones come righe `deleted`. Vince il più recente per record; i record appena scaricati o inviati non si rimandano (niente ping-pong). Indici unici (`checkins.day`, `sleepEntries.day`): resta il più recente, l'altro diventa un'eliminazione.
+- **Timbro automatico** (`src/db/stamp.ts`, hook Dexie): ogni scrittura dell'app riceve `updatedAt = adesso` (anche gli "Annulla" che rimettono una copia vecchia); le scritture della sync e dei dati iniziali sono "raw" e tengono le loro date. Per `settings` anche l'ora di ogni campo (`fields`) → unione campo per campo (`mergeSettings.ts`).
+- **Id fissi** per dati iniziali (`seed-…`, con `updatedAt` 2000-01-01 così ogni modifica vince), istanze delle to-do ricorrenti (`<ricorrenza>:<giorno>`) e mesi chiusi degli obiettivi (`<obiettivo>:<mese>`): niente doppioni tra dispositivi.
+- Tema sincronizzato (riga `theme/theme`, data di modifica in localStorage `urlife.theme.updatedAt`).
+- Gestore `src/sync/manager.ts`: parte all'accesso, 1,5 s dopo ogni modifica, al ritorno online, in primo piano e ogni minuto; nuovi tentativi da 15 s a 5 min. Punto della sync in localStorage `urlife.sync` (per account: con un altro account si riparte da zero e si unisce).
+- Con l'account attivo "Importa backup" e "Cancella tutto" valgono ovunque (record con l'ora attuale + eliminazioni per quelli spariti).
+- Scheda Account: stato (Sincronizzato / In attesa / Sincronizzo… / Offline / Errore), ultima sincronizzazione, "Sincronizza ora". Trigger SQL: ignora anche gli aggiornamenti con la stessa data.
+- **Finito quando:** due browser con lo stesso account vedono gli stessi dati dopo una sincronizzazione, anche dopo modifiche fatte offline. ✔ verificato con due browser e un Supabase simulato; 15 test sul motore (conflitti, eliminazioni, "Annulla", offline, check-in doppi, impostazioni, tema, cambio account).
+
+### Blocco 26 — Primo collegamento e stato
+- Primo accesso su un dispositivo con dati: unione (il PC carica tutto, il telefono unisce); cambio di account sullo stesso dispositivo gestito con una domanda.
+- Indicatore "Sincronizzato / In attesa / Offline" (sidebar e Impostazioni → Account), "Sincronizza ora".
+- Aggiornamento quasi in tempo reale tra dispositivi aperti (Supabase Realtime); README aggiornato.
+- **Finito quando:** apro l'app su PC e telefono, modifico su uno e l'altro si aggiorna da solo. ✔ verificato con due browser, Supabase (REST + Realtime) simulato: la to-do del PC compare sul telefono in ~2,3 s senza ricaricare, tema idem; domanda al cambio di account ("Unisci" / "Cancella da qui", "Decidi dopo"), messaggio al primo collegamento, indicatore in sidebar e in "Altro".
+
+### (Facoltativo) Blocco 27 — Web Push affidabile
+- Notifica del check-in anche ad app chiusa su iPhone e PC, con un server (Supabase Edge Function + cron).
+- `supabase/push.sql` (rieseguibile, dopo `schema.sql`): tabella `push_subscriptions` (endpoint, chiavi, fuso orario, `last_sent_day`; RLS: ognuno vede/cancella le proprie), iscrizione con `urlife_push_register` (security definer: lo stesso browser passa al nuovo account), `push_config` (segreto del cron, chiavi VAPID, indirizzo della funzione; nessun accesso dall'app), `urlife_push_targets()` (solo service role: dispositivi con notifica attiva + impostazioni + check-in fatti degli ultimi 3 giorni, letti da `records`), `urlife_push_tick()` chiamata da **pg_cron ogni 5 minuti** → `pg_net` chiama la funzione solo se è installata e c'è almeno un iscritto.
+- `supabase/functions/checkin-push/index.ts`: **un file senza dipendenze** da incollare nel pannello di Supabase. Web Push fatto con WebCrypto (cifratura aes128gcm RFC 8291 + firma VAPID RFC 8292), chiavi VAPID **generate dalla funzione** alla prima chiamata (niente da configurare); GET = chiave pubblica, `run` (con segreto del cron) = promemoria nel fuso del dispositivo con la stessa logica di `notifyLogic.ts`, `test` (utente collegato) = prova; 404/410 → iscrizione cancellata.
+- App: `push.ts` + `PushNotifier` iscrivono da soli il dispositivo con account + notifica accesa + permesso (e la cancellano spegnendo la notifica o con "Esci"); stato e "Invia una prova dal server" in Impostazioni → Check-in; il SW segna il giorno come notificato quando arriva il push (niente doppioni con la notifica locale). README: passi di installazione.
+- **Finito quando:** con la funzione e il database (simulati) il dispositivo si iscrive, la prova arriva, all'orario arriva il push cifrato una volta sola e non arriva a check-in fatto. ✔ verificato: vettore di prova dell'RFC 8291, funzione eseguita in **Deno** con Supabase e servizio push simulati (push decifrato, firma VAPID valida, un invio al giorno), SQL su PGlite (permessi, cambio account, cron), browser (iscrizione con fuso, prova, push nel SW con CDP, spegni/esci cancellano, funzione mancante → messaggio + Riprova). Non provato con un Supabase e un servizio push veri.
 
 ## Idee future (fuori dal piano)
-- Sync con Supabase.
-- Web Push affidabile (server).
 - Import da Google Calendar.
 - Tetto spese per categoria.

@@ -6,6 +6,7 @@ import {
   loadThemeSettings,
   resolvePalette,
   saveThemeSettings,
+  THEME_REMOTE_EVENT,
   type ModePreference,
   type ThemeSettings,
 } from './themeSettings'
@@ -35,6 +36,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const onChange = () => setSystem(mq.matches ? 'dark' : 'light')
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  // tema arrivato da un altro dispositivo (sync)
+  useEffect(() => {
+    const onRemote = () => setSettingsState(loadThemeSettings())
+    window.addEventListener(THEME_REMOTE_EVENT, onRemote)
+    return () => window.removeEventListener(THEME_REMOTE_EVENT, onRemote)
   }, [])
 
   const mode: ColorMode = settings.mode === 'auto' ? system : settings.mode

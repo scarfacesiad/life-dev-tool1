@@ -84,3 +84,17 @@
 59. Codice (variabili/tipi) in inglese; UI e commit in italiano.
 60. Prompt salvato in `PROMPT-APP.md` (con le regole di lavoro); `docs/` invariato.
 61. Branch di lavoro `claude/affectionate-ramanujan-y7uvdx`, un commit per blocco, push a fine blocco.
+
+## Account e sincronizzazione (dopo il Blocco 23, risposte consigliate accettate con "procedi")
+62. Database online: Supabase creato dal Marketplace di Vercel, piano gratuito, regione Europa (Frankfurt).
+63. Accesso con email + password (con conferma email); niente link magico (su iPhone si aprirebbe in Safari e non nella PWA).
+64. L'utente crea progetto Vercel + Supabase e incolla `supabase/schema.sql`; le chiavi pubbliche arrivano dalle variabili d'ambiente di Vercel.
+65. Primo collegamento con dati su entrambi i dispositivi: il PC carica tutto, il telefono unisce.
+66. Si sincronizzano anche tema e impostazioni.
+67. Ok che i dati stiano su Supabase (Europa), leggibili solo col proprio account; l'app resta offline-first e funziona anche senza account.
+
+## Notifiche ad app chiusa (Blocco 27, facoltativo, avviato con "procedi" con le scelte consigliate)
+68. Web Push con Supabase: Edge Function `checkin-push` + pg_cron ogni 5 minuti (niente Vercel Cron: sul piano gratuito gira una volta al giorno).
+69. Nessuna chiave da creare a mano: le chiavi VAPID le genera la funzione e restano nel database.
+70. Il dispositivo si iscrive da solo con account collegato + notifica del check-in accesa; si cancella spegnendo la notifica o con "Esci". Nessun interruttore separato.
+71. Il server non manda il push se il check-in di oggi è già fatto (lo legge dai dati sincronizzati) e usa il fuso orario del dispositivo; una notifica al giorno per dispositivo; la notifica locale resta come riserva.

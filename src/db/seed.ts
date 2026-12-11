@@ -1,5 +1,5 @@
 import type { UrLifeDB } from './db'
-import { newId, nowIso } from './ids'
+import { nowIso, SEED_UPDATED_AT } from './ids'
 import type {
   Addiction,
   CalendarCategory,
@@ -8,10 +8,22 @@ import type {
   TransactionType,
 } from './types'
 
-const base = () => {
-  const now = nowIso()
-  return { id: newId(), createdAt: now, updatedAt: now }
-}
+/**
+ * Id **fissi** per i dati iniziali: due dispositivi appena installati creano gli stessi record
+ * (stesso id) e la sincronizzazione li unisce invece di duplicarli. `updatedAt` = SEED_UPDATED_AT
+ * (vale solo nelle transazioni "raw", vedi db/stamp.ts: altrimenti il timbro mette l'ora attuale,
+ * come serve a "cancella tutto" con la sync attiva).
+ */
+const base = (id: string) => ({ id, createdAt: nowIso(), updatedAt: SEED_UPDATED_AT })
+
+/** "Cibo" → "cibo", "Benzina/Auto" → "benzina-auto". */
+const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
 
 export const DEFAULT_INCOME_CATEGORIES: Array<[string, string, string]> = [
   ['Salone Vincente', '💈', '#2E9E68'],
@@ -48,7 +60,7 @@ export function defaultCheckinQuestions(): CheckinQuestion[] {
     type: CheckinQuestion['type'],
     extra: Partial<CheckinQuestion> = {},
   ): CheckinQuestion => ({
-    ...base(),
+    ...base(`seed-question-${builtinKey}`),
     text,
     type,
     order,
@@ -76,9 +88,12 @@ export function defaultCheckinQuestions(): CheckinQuestion[] {
   ]
 }
 
-function moneyCategories(type: TransactionType, list: Array<[string, string, string]>): MoneyCategory[] {
+function moneyCategories(
+  type: TransactionType,
+  list: Array<[string, string, string]>,
+): MoneyCategory[] {
   return list.map(([name, emoji, color], order) => ({
-    ...base(),
+    ...base(`seed-money-${type}-${slug(name)}`),
     type,
     name,
     emoji,
@@ -88,8 +103,12 @@ function moneyCategories(type: TransactionType, list: Array<[string, string, str
   }))
 }
 
-/** Dati iniziali: eseguito una sola volta, alla creazione del database. */
+/** Dati iniziali: eseguito alla creazione del database (e da "cancella tutto"). */
 export async function seedDatabase(db: UrLifeDB) {
+  await seedTables(db)
+}
+
+async function seedTables(db: UrLifeDB) {
   const income = moneyCategories('income', DEFAULT_INCOME_CATEGORIES)
   const expense = moneyCategories('expense', DEFAULT_EXPENSE_CATEGORIES)
   const cigaretteCategory = expense.find((c) => c.name === 'Sigarette')!
@@ -103,7 +122,7 @@ export async function seedDatabase(db: UrLifeDB) {
     dailyLimit: number | null,
     expenseCategoryId: string | null = null,
   ): Addiction => ({
-    ...base(),
+    ...base(`seed-addiction-${slug(name)}`),
     name,
     emoji,
     color,
@@ -116,7 +135,13 @@ export async function seedDatabase(db: UrLifeDB) {
   })
 
   const calendarCategories: CalendarCategory[] = DEFAULT_CALENDAR_CATEGORIES.map(
-    ([name, color], order) => ({ ...base(), name, color, order, visible: true }),
+    ([name, color], order) => ({
+      ...base(`seed-calendar-${slug(name)}`),
+      name,
+      color,
+      order,
+      visible: true,
+    }),
   )
 
   await db.moneyCategories.bulkAdd([...income, ...expense])
@@ -131,6 +156,6 @@ export async function seedDatabase(db: UrLifeDB) {
   await db.settings.put({
     key: 'calendar',
     value: { addWorkoutsAutomatically: false, defaultCategoryId: calendarCategories[0].id },
-    updatedAt: nowIso(),
+    updatedAt: SEED_UPDATED_AT,
   })
 }

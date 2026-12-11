@@ -276,13 +276,17 @@ export async function closeMonthlyPeriods(today: DayKey) {
       const t = await monthTotals(month)
       const value =
         linkedValue(g.link, { month, ...t, sleepAvgHours: {}, fitness: NO_FITNESS }) ?? 0
-      await repos.goalPeriods.add({
-        goalId: g.id,
-        period: month,
-        value,
-        target: g.targetValue,
-        achieved: periodAchieved(g.link, value, g.targetValue),
-      })
+      await repos.goalPeriods.put(
+        repos.goalPeriods.build({
+          // id fisso: lo stesso mese chiuso su due dispositivi è lo stesso record (sync)
+          id: `${g.id}:${month}`,
+          goalId: g.id,
+          period: month,
+          value,
+          target: g.targetValue,
+          achieved: periodAchieved(g.link, value, g.targetValue),
+        }),
+      )
     }
   }
 }

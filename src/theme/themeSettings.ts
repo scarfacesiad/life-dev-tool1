@@ -85,6 +85,60 @@ export function applyTheme(settings: ThemeSettings, mode: ColorMode) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palette.bg)
 }
 
+const UPDATED_KEY = 'urlife.theme.updatedAt'
+/** Il tema "di fabbrica" non è mai una scelta: perde sempre contro quello di un altro dispositivo. */
+const NEVER = '2000-01-01T00:00:00.000Z'
+
+/** Evento della finestra: il tema è cambiato su questo dispositivo (la sync lo invia). */
+export const THEME_CHANGED_EVENT = 'urlife:theme-changed'
+/** Evento della finestra: è arrivato un tema da un altro dispositivo (ThemeProvider lo ricarica). */
+export const THEME_REMOTE_EVENT = 'urlife:theme-remote'
+
+/**
+ * Salva il tema. La data di modifica cambia solo se il tema è davvero diverso (ThemeProvider
+ * salva a ogni render del tema, anche al primo avvio).
+ */
 export function saveThemeSettings(settings: ThemeSettings) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+  const json = JSON.stringify(settings)
+  if (localStorage.getItem(STORAGE_KEY) === json) return
+  const isDefault = json === JSON.stringify(DEFAULT_THEME_SETTINGS)
+  const first = localStorage.getItem(STORAGE_KEY) == null
+  localStorage.setItem(STORAGE_KEY, json)
+  // primo salvataggio del tema predefinito: non è una scelta dell'utente
+  localStorage.setItem(UPDATED_KEY, first && isDefault ? NEVER : new Date().toISOString())
+  if (!(first && isDefault)) window.dispatchEvent(new Event(THEME_CHANGED_EVENT))
+}
+
+/** Tema salvato e data dell'ultima modifica (per la sync). */
+export function getStoredTheme(): { value: ThemeSettings; updatedAt: string } {
+  const value = loadThemeSettings()
+  let updatedAt = localStorage.getItem(UPDATED_KEY)
+  if (!updatedAt) {
+    // tema salvato prima della sync (senza data): se è personalizzato vale come scelta di adesso
+    const stored = localStorage.getItem(STORAGE_KEY)
+    updatedAt =
+      stored && JSON.stringify(value) !== JSON.stringify(DEFAULT_THEME_SETTINGS)
+        ? new Date().toISOString()
+        : NEVER
+    localStorage.setItem(UPDATED_KEY, updatedAt)
+  }
+  return { value, updatedAt }
+}
+
+/** Applica un tema arrivato dalla sync, con la sua data (senza farlo ripartire verso il server). */
+export function applyRemoteTheme(value: unknown, updatedAt: string) {
+  const clean = sanitizeThemeSettings((value ?? {}) as Partial<ThemeSettings>)
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(clean))
+  localStorage.setItem(UPDATED_KEY, updatedAt)
+  window.dispatchEvent(new Event(THEME_REMOTE_EVENT))
+}
+
+/**
+ * Torna al tema predefinito "mai scelto" (data 2000-01-01): al prossimo giro di sync vince quello
+ * dell'account. Usato quando si cancellano da questo dispositivo i dati di un altro account.
+ */
+export function resetThemeToFactory() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_THEME_SETTINGS))
+  localStorage.setItem(UPDATED_KEY, NEVER)
+  window.dispatchEvent(new Event(THEME_REMOTE_EVENT))
 }
