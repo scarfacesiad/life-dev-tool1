@@ -5,6 +5,7 @@ import {
   CalendarPlus,
   Check,
   Minus,
+  NotebookPen,
   Plus,
   Timer,
   Trash2,
@@ -17,6 +18,7 @@ import {
   IconButton,
   Menu,
   ProgressBar,
+  TextArea,
   useToast,
 } from '@/components/ui'
 import { db } from '@/db/db'
@@ -44,6 +46,7 @@ import {
   formatReps,
   formatRest,
   groupSets,
+  lastNote,
   lastPerformance,
   newRecords,
   restRemaining,
@@ -98,6 +101,9 @@ function WorkoutEditor({
 }) {
   const toast = useToast()
   const [sets, setSets] = useState<SessionSet[]>(session.sets)
+  const [notes, setNotes] = useState<Record<ID, string>>(session.notes ?? {})
+  /** Esercizi con il campo nota aperto (quelli che hanno già una nota lo sono sempre). */
+  const [notesOpen, setNotesOpen] = useState<Set<ID>>(new Set())
   const [rest, setRest] = useState<Rest | null>(
     session.restEndsAt ? { endsAt: session.restEndsAt, total: session.restTotalSec ?? 90 } : null,
   )
@@ -106,21 +112,21 @@ function WorkoutEditor({
   const finished = session.endedAt != null && !summary
   const now = useNow(250, !summary)
 
-  // Salvataggio automatico delle serie (debounce) + alla chiusura.
-  const initial = useRef(sets)
-  const pending = useRef<SessionSet[] | null>(null)
+  // Salvataggio automatico di serie e note (debounce) + alla chiusura.
+  const initial = useRef({ sets, notes })
+  const pending = useRef<Pick<WorkoutSession, 'sets' | 'notes'> | null>(null)
   useEffect(() => {
-    if (sets === initial.current) return
-    pending.current = sets
+    if (sets === initial.current.sets && notes === initial.current.notes) return
+    pending.current = { sets, notes }
     const id = window.setTimeout(() => {
       pending.current = null
-      void updateSession(session.id, { sets })
+      void updateSession(session.id, { sets, notes })
     }, 400)
     return () => window.clearTimeout(id)
-  }, [sets, session.id])
+  }, [sets, notes, session.id])
   useEffect(
     () => () => {
-      if (pending.current) void updateSession(session.id, { sets: pending.current })
+      if (pending.current) void updateSession(session.id, pending.current)
     },
     [session.id],
   )
@@ -196,7 +202,7 @@ function WorkoutEditor({
 
   const finish = async () => {
     setConfirm(null)
-    const s = await finishSession(session.id, sets)
+    const s = await finishSession(session.id, sets, notes)
     pending.current = null
     cancelRestAlarm()
     setRest(null)
@@ -210,7 +216,7 @@ function WorkoutEditor({
     setConfirm(null)
     pending.current = null
     cancelRestAlarm()
-    const undo = await deleteSession({ ...session, sets })
+    const undo = await deleteSession({ ...session, sets, notes })
     onClose()
     toast.show(finished ? 'Sessione eliminata' : 'Allenamento annullato', {
       action: { label: 'Annulla', onClick: () => void undo() },
@@ -289,6 +295,9 @@ function WorkoutEditor({
             const ex = exercises.get(g.exerciseId)
             const first = g.sets[0]
             const last = lastPerformance(before, { id: g.exerciseId, name: g.name })
+            const prevNote = lastNote(before, { id: g.exerciseId, name: g.name })
+            const note = notes[g.exerciseId] ?? ''
+            const noteOpen = note !== '' || notesOpen.has(g.exerciseId)
             const allDone = g.sets.every((s) => s.done)
             return (
               <Card key={g.exerciseId} className={cn(allDone && 'ring-2 ring-success/40')}>
@@ -308,6 +317,14 @@ function WorkoutEditor({
                               `${s.weightKg != null ? formatNumber(s.weightKg, 2) : '–'} × ${s.reps ?? '–'}`,
                           )
                           .join(', ')}
+                      </p>
+                    )}
+                    {prevNote && (
+                      <p className="mt-1 flex gap-1.5 text-xs text-muted">
+                        <NotebookPen className="mt-px size-3.5 shrink-0" aria-hidden />
+                        <span>
+                          Nota dell’ultima volta: <span className="italic">{prevNote.text}</span>
+                        </span>
                       </p>
                     )}
                   </div>
@@ -333,7 +350,37 @@ function WorkoutEditor({
                     />
                   ))}
                 </div>
-                <div className="mt-3 flex gap-2">
+                {noteOpen && (
+                  <TextArea
+                    label={`Nota: ${g.name}`}
+                    className="mt-3 [&_label]:sr-only"
+                    rows={2}
+                    autoFocus={note === ''}
+                    placeholder="Es. spalla un po’ rigida, la prossima volta +2,5 kg…"
+                    value={note}
+                    onChange={(e) => {
+                      const text = e.target.value
+                      setNotes((all) => ({ ...all, [g.exerciseId]: text }))
+                    }}
+                    onBlur={() => {
+                      // nota lasciata vuota: il campo si richiude
+                      if (!note.trim()) {
+                        setNotesOpen((open) => {
+                          const next = new Set(open)
+                          next.delete(g.exerciseId)
+                          return next
+                        })
+                        if (note !== '')
+                          setNotes((all) => {
+                            const next = { ...all }
+                            delete next[g.exerciseId]
+                            return next
+                          })
+                      }
+                    }}
+                  />
+                )}
+                <div className="mt-3 flex flex-wrap gap-2">
                   <Button
                     size="sm"
                     variant="secondary"
@@ -342,6 +389,17 @@ function WorkoutEditor({
                   >
                     Serie
                   </Button>
+                  {!noteOpen && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon={<Plus className="size-4" />}
+                      aria-label={`Aggiungi una nota: ${g.name}`}
+                      onClick={() => setNotesOpen((open) => new Set(open).add(g.exerciseId))}
+                    >
+                      Nota
+                    </Button>
+                  )}
                   {g.sets.length > 1 && !g.sets[g.sets.length - 1].done && (
                     <Button
                       size="sm"
@@ -616,6 +674,7 @@ function Summary({
           {stat('Esercizi', String(sum.exercises))}
           {stat('Volume', sum.volume ? `${formatNumber(sum.volume, 0)} kg` : '—')}
         </div>
+        <SummaryNotes session={session} />
         {records.length > 0 && (
           <Card className="mt-4">
             <div className="mb-2 flex items-center gap-2 font-semibold">
@@ -655,5 +714,29 @@ function Summary({
         </div>
       </div>
     </div>
+  )
+}
+
+/** Note dell'allenamento nel riepilogo finale. */
+function SummaryNotes({ session }: { session: WorkoutSession }) {
+  const names = new Map(session.sets.map((s) => [s.exerciseId, s.exerciseName]))
+  const list = Object.entries(session.notes ?? {})
+    .map(([id, text]) => ({ id, name: names.get(id) ?? 'Esercizio', text: text.trim() }))
+    .filter((n) => n.text)
+  if (!list.length) return null
+  return (
+    <Card className="mt-4">
+      <div className="mb-2 flex items-center gap-2 font-semibold">
+        <NotebookPen className="size-5 text-fitness" /> Note
+      </div>
+      <ul className="grid gap-2 text-sm">
+        {list.map((n) => (
+          <li key={n.id}>
+            <span className="font-medium">{n.name}:</span>{' '}
+            <span className="whitespace-pre-line text-muted">{n.text}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }

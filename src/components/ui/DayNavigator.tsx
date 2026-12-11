@@ -1,6 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { addDaysKey, formatDate, relativeDayLabel } from '@/lib/dates'
 import { cn } from '@/lib/cn'
+import { DateOverlayInput } from './DateOverlayInput'
 import { IconButton } from './Button'
 
 /** Selettore giorno: ‹ Oggi / Domani / data › con calendario nativo. */
@@ -45,13 +46,11 @@ export function DayNavigator({
         >
           <CalendarDays className="size-4" aria-hidden />
           {isOther ? formatDate(day) : 'Data'}
-          <input
-            type="date"
+          <DateOverlayInput
             aria-label="Scegli una data"
             value={day}
             max={maxDay}
             onChange={(e) => e.target.value && onChange(e.target.value)}
-            className="absolute inset-0 cursor-pointer opacity-0"
           />
         </label>
         <IconButton

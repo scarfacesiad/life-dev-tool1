@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AlertTriangle, CalendarDays, X } from 'lucide-react'
-import { Button, Sheet, Switch, TextField, useToast } from '@/components/ui'
+import { Button, Sheet, Switch, TextField, useToast, DateOverlayInput } from '@/components/ui'
 import type { SettingsMap } from '@/db/settings'
 import type { DayKey } from '@/db/types'
 import { cn } from '@/lib/cn'
@@ -193,13 +193,11 @@ function Body({
             <label className="relative flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-2xl border border-border bg-surface px-4 text-sm">
               <CalendarDays className="size-4 text-muted" aria-hidden />
               {goalDate ? formatDate(goalDate) : <span className="text-muted/70">gg/mm/aaaa</span>}
-              <input
-                type="date"
+              <DateOverlayInput
                 aria-label="Data obiettivo"
                 min={today}
                 value={goalDate ?? ''}
                 onChange={(e) => setGoalDate(e.target.value || null)}
-                className="absolute inset-0 cursor-pointer opacity-0"
               />
             </label>
             {goalDate && (

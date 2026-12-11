@@ -256,9 +256,14 @@ export const updateSession = (id: ID, patch: Partial<WorkoutSession>) =>
   repos.workoutSessions.update(id, patch)
 
 /** Chiude la sessione; con l'opzione "sempre nel calendario" crea anche il blocco. */
-export async function finishSession(id: ID, sets: WorkoutSession['sets']) {
+export async function finishSession(
+  id: ID,
+  sets: WorkoutSession['sets'],
+  notes?: WorkoutSession['notes'],
+) {
   await repos.workoutSessions.update(id, {
     sets,
+    ...(notes ? { notes } : {}),
     endedAt: new Date().toISOString(),
     restEndsAt: null,
     restTotalSec: null,

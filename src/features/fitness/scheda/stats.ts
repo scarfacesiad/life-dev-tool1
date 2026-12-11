@@ -61,6 +61,24 @@ export function lastPerformance(
   return null
 }
 
+/** Nota più recente scritta su questo esercizio in un allenamento precedente. */
+export function lastNote(
+  sessions: WorkoutSession[],
+  ex: Pick<Exercise, 'id' | 'name'>,
+  excludeId?: string,
+): { text: string; day: string } | null {
+  for (const s of [...sessions].sort(byStartDesc)) {
+    if (s.id === excludeId || !s.notes) continue
+    const ids = new Set(s.sets.filter((x) => sameExercise(x, ex)).map((x) => x.exerciseId))
+    ids.add(ex.id)
+    for (const id of ids) {
+      const text = s.notes[id]?.trim()
+      if (text) return { text, day: s.day }
+    }
+  }
+  return null
+}
+
 /** Serie di una nuova sessione, precompilate con kg e ripetizioni dell'ultima volta. */
 export function buildSessionSets(exercises: Exercise[], history: WorkoutSession[]): SessionSet[] {
   const out: SessionSet[] = []
